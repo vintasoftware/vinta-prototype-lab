@@ -1,16 +1,17 @@
 import { AlertTriangle, MessageSquarePlus, Pencil, Trash2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { NumberedAnnotation } from '../components/annotation-overlay'
 import { ANNOTATION_KIND } from '../lib/annotation-kind'
 import { Markdown } from '../lib/markdown'
 import { chipFor } from '../lib/version'
 import type { Annotation, Prototype, PrototypeVersion } from '../types'
-import { Badge, Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '../ui'
+import { Badge, Button, cn, RenderBoundary, Tabs, TabsContent, TabsList, TabsTrigger } from '../ui'
 import { CommentComposer, type CommentDraft } from './comment-composer'
+import type { BuiltInPanelTab, CustomPanelTab, PrototypeLabApi } from './lab-api'
 import { VersionChip } from './screen-list'
 
-/** The panel's tabs. */
-export type PanelTab = 'doc' | 'notes' | 'issues' | 'dev'
+/** The panel's tabs: its own, or the id of a tab the project added. */
+export type PanelTab = BuiltInPanelTab | (string & {})
 
 export interface SidePanelProps {
   prototype: Prototype
@@ -41,6 +42,8 @@ export interface SidePanelProps {
   dev?: ReactNode
   /** The prototype's versions, given only while All is picked, so notes not in every version get a chip. */
   chipVersions?: readonly PrototypeVersion[]
+  /** The project's own tabs, after the built-in ones, and the viewer API each is drawn with. */
+  custom?: { tabs: readonly CustomPanelTab[]; api: PrototypeLabApi }
 }
 
 export function SidePanel({
@@ -64,6 +67,7 @@ export function SidePanel({
   suggestedName,
   dev,
   chipVersions = [],
+  custom,
 }: SidePanelProps) {
   const issueCount = prototype.issues.length
 
@@ -74,12 +78,24 @@ export function SidePanel({
         onValueChange={value => onTabChange?.(value as PanelTab)}
         className='flex min-h-0 flex-1 flex-col gap-0'
       >
-        <TabsList variant='line' className='shrink-0 px-3 pt-2'>
-          <TabsTrigger value='doc'>Doc</TabsTrigger>
-          <TabsTrigger value='notes'>Comments {notes.length > 0 && `(${notes.length})`}</TabsTrigger>
-          <TabsTrigger value='issues'>Problems {issueCount > 0 && `(${issueCount})`}</TabsTrigger>
-          {dev !== undefined && <TabsTrigger value='dev'>Dev</TabsTrigger>}
-        </TabsList>
+        {/* The row scrolls sideways once a project's tabs pass the panel's edge. The list keeps its
+            own height, and the padding below it holds the active tab's underline, which hangs past it. */}
+        <div className='shrink-0 overflow-x-auto overflow-y-hidden pb-0.5'>
+          <TabsList variant='line' className='px-3 pt-2'>
+            <TabsTrigger value='doc'>Doc</TabsTrigger>
+            <TabsTrigger value='notes'>Comments {notes.length > 0 && `(${notes.length})`}</TabsTrigger>
+            <TabsTrigger value='issues'>Problems {issueCount > 0 && `(${issueCount})`}</TabsTrigger>
+            {dev !== undefined && <TabsTrigger value='dev'>Dev</TabsTrigger>}
+            {custom?.tabs.map(tab => (
+              <TabsTrigger key={tab.id} value={tab.id}>
+                {/* A label that throws falls back to the tab's id, rather than taking the viewer down. */}
+                <RenderBoundary fallback={tab.id}>
+                  <TabLabel label={tab.label} api={custom.api} />
+                </RenderBoundary>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
 
         <TabsContent value='doc' className='min-h-0 flex-1 overflow-y-auto px-4 py-3'>
           <PrototypeDocPanel prototype={prototype} />
@@ -148,6 +164,14 @@ export function SidePanel({
           </TabsContent>
         )}
 
+        {custom?.tabs.map(tab => (
+          <TabsContent key={tab.id} value={tab.id} className='min-h-0 flex-1 overflow-y-auto px-4 py-3'>
+            <CustomTabContent>
+              <tab.component api={custom.api} />
+            </CustomTabContent>
+          </TabsContent>
+        ))}
+
         <TabsContent value='issues' className='min-h-0 flex-1 overflow-y-auto px-4 py-3'>
           {issueCount === 0 ? (
             <p className='text-muted-foreground text-sm'>Nothing to fix — the prototype loaded cleanly.</p>
@@ -164,6 +188,38 @@ export function SidePanel({
         </TabsContent>
       </Tabs>
     </aside>
+  )
+}
+
+/** A custom tab's label, called as a component so a boundary around it catches a throw. */
+function TabLabel({ label, api }: { label: CustomPanelTab['label']; api: PrototypeLabApi }) {
+  return typeof label === 'function' ? label(api) : label
+}
+
+/**
+ * A project's tab, kept apart so one that throws leaves the viewer standing. React still logs the
+ * error to the browser console, where the tab's author can read it. Try again remounts the tab.
+ */
+function CustomTabContent({ children }: { children: ReactNode }) {
+  const [attempt, setAttempt] = useState(0)
+
+  return (
+    <RenderBoundary
+      key={attempt}
+      fallback={
+        <div className='flex flex-col gap-2 rounded-md bg-warning-subtle p-3 text-sm text-warning'>
+          <p className='flex items-center gap-2 font-medium'>
+            <AlertTriangle className='size-4 shrink-0' />
+            This tab failed to render. The browser console has the error.
+          </p>
+          <Button size='sm' variant='outline' onClick={() => setAttempt(count => count + 1)}>
+            Try again
+          </Button>
+        </div>
+      }
+    >
+      {children}
+    </RenderBoundary>
   )
 }
 

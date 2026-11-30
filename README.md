@@ -84,6 +84,7 @@ export default defineConfig({
 | `tailwind`  | `true`           | Adds `@tailwindcss/vite`. Pass `false` when the config already adds it.                   |
 | `player`    | `{}`             | The [tour player](#guided-tours-the-player)'s home page text and file name.               |
 | `share`     | `{}`             | The bucket the [Share button](#sharing-a-static-copy) uploads to. `false` keeps uploads out of the viewer. |
+| `tabs`      | none             | A module that adds [custom tabs](#custom-panel-tabs) to the right-hand panel.             |
 
 The plugin works in any Vite config, not only this file — `prototype-lab.config.ts` exists so the
 viewer stays out of the project's own app config.
@@ -476,6 +477,56 @@ on the canvas.
   size.
 
 A built copy has all of it except Open in editor and the snippet, which need the dev server.
+
+## Custom panel tabs
+
+A project can add its own tabs to the right-hand panel, after Doc, Comments, Problems and Dev. Each
+tab's component is given the whole viewer API: what is on stage, and every way to change it.
+
+Point the plugin at a module with `tabs: './prototype-lab.tabs.tsx'`. Its default export is the
+list of tabs:
+
+```tsx
+// prototype-lab.tabs.tsx
+import { definePanelTabs, type PanelTabProps } from 'vinta-prototype-lab'
+
+function Checklist({ api }: PanelTabProps) {
+  return (
+    <div>
+      <p>{api.screen?.title} · {api.notes.length} comments</p>
+      <button type='button' onClick={() => api.goToScreen('review')}>Go to review</button>
+      <button type='button' onClick={() => api.setViewport('mobile')}>Phone</button>
+      <button type='button' onClick={() => api.toggle('canvas')}>Canvas</button>
+    </div>
+  )
+}
+
+export default definePanelTabs([
+  // `label` may also be a function of the API, e.g. api => `Checklist (${api.notes.length})`.
+  { id: 'checklist', label: 'Checklist', component: Checklist },
+])
+```
+
+`api` holds the viewer's state (`prototypes`, `prototype`, `versionPrototype`, `screen`,
+`screenId`, `variant`, `component`, `componentTree`, `version`, `canGoBack`, `toggles`,
+`measuring`, `panelTab`, `viewport`, `deviceFrame`, `zoom`, `presenting`, `notes`,
+`selectedNoteId`, `canEdit`, `canUploadShare`) and its actions (`openPrototype`, `goToScreen`, `showScreen`,
+`selectVariant`, `back`, `restart`, `pickVersion`, `pickComponent`, `toggle`, `setToggle`,
+`openFlow`, `toggleMeasure`, `openTab`, `selectNote`, `composeComment`, `setViewport`,
+`setDeviceFrame`, `setZoom`, `present`, `stopPresenting`, `showToast`, `saveAnnotation`,
+`deleteAnnotation`, `nameComponent`, `saveCanvas`, `downloadPng`, `downloadShare`, `uploadShare`,
+`screenElement`). The `PrototypeLabApi` type
+documents each one. The actions are the same handlers the viewer's own buttons and keys call, and
+they keep their identity for the viewer's life, so they are safe in an effect's dependencies; the
+state is a new object on every change. What the viewer offers only under the dev server (writing
+comments, names and the canvas) or with a bucket set up (uploading a share) the API refuses in the
+same places, with an error that says why.
+
+A tab whose id is taken, by a built-in tab or an earlier custom one, is left out and listed in the
+Problems tab. A tab that throws shows a notice in its place and leaves the rest of the viewer
+working. The tour player has no side panel, so it leaves custom tabs out. `mountViewer` and
+`PrototypeLabApp` take the same list as a `tabs` option, for a viewer mounted by hand. The example
+in this repository has one: [`example/prototype-lab.tabs.tsx`](example/prototype-lab.tabs.tsx).
 
 ## Guided tours (the player)
 

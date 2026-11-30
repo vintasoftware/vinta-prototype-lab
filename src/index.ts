@@ -15,6 +15,7 @@ export {
 } from './components/prototype-runtime'
 export { Hotspot, type HotspotArea, ScreenLink } from './components/screen-link'
 export { ScreenThumbnail } from './components/screen-thumbnail'
+export type { ViewToggle, ViewToggles } from './hooks/use-view-toggles'
 export { ANNOTATION_KIND, ANNOTATION_KINDS } from './lib/annotation-kind'
 export { annotationsForScreen, parseAnnotationsFile } from './lib/annotations'
 export {
@@ -28,6 +29,7 @@ export {
   SLOT_ATTRIBUTE,
 } from './lib/component-tree'
 export { DEFAULT_VARIANT, FRAME_HEIGHT, STORYBOOK_URL, THUMBNAIL_SCALE, VIEWPORT_WIDTH } from './lib/constants'
+export type { DeviceFrame, FrameZoom } from './lib/device-frame'
 export {
   buildPrototypes,
   distinctScreens,
@@ -52,6 +54,7 @@ export {
 } from './lib/flow-graph'
 export { parseFrontmatter } from './lib/frontmatter'
 export { Markdown, parseBlocks } from './lib/markdown'
+export type { PresentMode } from './lib/present-param'
 export { INTERACTIVE_SELECTOR, probePrototype, probeScreen } from './lib/probe-screen'
 export { buildScreenMeta, parseScreenFileName, titleize } from './lib/screen-id'
 export {
@@ -106,5 +109,15 @@ export type {
   ScreenViewport,
 } from './types'
 export { CanvasView, type CanvasViewProps } from './viewer/canvas/canvas-view'
+export {
+  BUILT_IN_PANEL_TABS,
+  type BuiltInPanelTab,
+  type CustomPanelTab,
+  definePanelTabs,
+  type PanelTabProps,
+  type PrototypeLabActions,
+  type PrototypeLabApi,
+  type PrototypeLabState,
+} from './viewer/lab-api'
 export { mountViewer, type ViewerOptions } from './viewer/mount-viewer'
 export { PrototypeLabApp, type PrototypeLabAppProps } from './viewer/prototype-lab-app'

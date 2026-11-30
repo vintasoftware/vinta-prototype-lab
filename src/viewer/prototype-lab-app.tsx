@@ -23,7 +23,12 @@ import { TOGGLE_KEYS, useViewToggles } from '../hooks/use-view-toggles'
 import { useVisibleBox } from '../hooks/use-visible-box'
 import { type AnnotationEdit, annotationId } from '../lib/annotation-edit'
 import { annotationsForScreen } from '../lib/annotations'
-import { canEditAnnotations, nameElement, saveAnnotationEdit, saveCanvas } from '../lib/annotations-api'
+import {
+  canEditAnnotations,
+  nameElement,
+  saveAnnotationEdit,
+  saveCanvas as saveCanvasFile,
+} from '../lib/annotations-api'
 import { componentSelector, resolveComponentSelector } from '../lib/component-link'
 import { ancestorPaths, nearestNodePath } from '../lib/component-tree'
 import { DEFAULT_VARIANT, FRAME_HEIGHT, VIEWPORT_LABEL, VIEWPORT_WIDTH } from '../lib/constants'
@@ -47,12 +52,19 @@ import { SOURCE_ATTRIBUTE, suggestAnchorId } from '../lib/source-ref'
 import { nextPaint } from '../lib/static-snapshot'
 import { findStorybookLink, type StorybookOptions } from '../lib/storybook-links'
 import { linkToastText, listedIn, outOfVersion, statesForVersion } from '../lib/version'
-import type { Annotation, CanvasFile, Prototype, ScreenViewport } from '../types'
+import type { Annotation, Prototype, ScreenViewport } from '../types'
 import { cn } from '../ui'
 import { type CanvasShareHandle, CanvasView } from './canvas/canvas-view'
 import { type CommentDraft, chosenName } from './comment-composer'
 import { DevPanel } from './dev-panel'
 import { EmptyLab } from './empty-lab'
+import {
+  type CustomPanelTab,
+  forwardActions,
+  type PrototypeLabActions,
+  type PrototypeLabApi,
+  usableTabs,
+} from './lab-api'
 import { PresentingStage } from './presenting-stage'
 import {
   type CapturedShare,
@@ -83,7 +95,11 @@ export interface PrototypeLabAppProps {
   player?: string
   /** Whether the dev server can upload shares. Left out of a built copy, which can only download them. */
   share?: ShareStatus
+  /** The project's own tabs for the right-hand panel. Each is drawn with the whole viewer API. */
+  tabs?: readonly CustomPanelTab[]
 }
+
+const NO_TABS: readonly CustomPanelTab[] = []
 
 const AUTHOR_KEY = 'prototype-lab.author'
 
@@ -109,6 +125,7 @@ export function PrototypeLabApp({
   viewportSwitcher = true,
   player,
   share: shareStatus,
+  tabs: givenTabs = NO_TABS,
 }: PrototypeLabAppProps) {
   const [prototypes, setPrototypes] = useState(loaded)
   const session = usePrototypeSession(prototypes)
@@ -246,9 +263,6 @@ export function PrototypeLabApp({
     }
     wasInspecting.current = toggles.inspect
   }, [toggles.inspect, composing, panelTab, setToggle])
-  // A pin clicked on another frame changes the screen and picks its note in one go; the reset below
-  // that drops a note when the screen changes must leave that one alone.
-  const keepNote = useRef<string | undefined>(undefined)
 
   const notes: NumberedAnnotation[] = useMemo(() => {
     if (prototype === undefined) {
@@ -367,32 +381,6 @@ export function PrototypeLabApp({
    * Gives the picked element a semantic id of its own. The screen file changes, so the screen
    * reloads with the element named; pointing the pick at the new id keeps the link durable.
    */
-  const nameComponent = useCallback(
-    (id: string) => {
-      const source = picked?.source
-      if (source === undefined) {
-        return
-      }
-      setNaming(true)
-      setNamingError(undefined)
-      void (async () => {
-        try {
-          await nameElement(source, id)
-          session.pickComponent(id)
-        } catch (thrown) {
-          setNamingError(thrown instanceof Error ? thrown.message : String(thrown))
-        } finally {
-          setNaming(false)
-        }
-      })()
-    },
-    [picked, session.pickComponent]
-  )
-
-  const clearComponent = useCallback(() => {
-    session.pickComponent(undefined)
-  }, [session.pickComponent])
-
   const pickComponent = useCallback(
     (element: Element) => {
       const path = nearestNodePath(tree, element)
@@ -418,6 +406,15 @@ export function PrototypeLabApp({
     onHover: hoverComponent,
   })
 
+  /** Writes one change to a prototype's annotations.json and holds the file the server answers with. */
+  const writeEdit = useCallback(async (slug: string, edit: AnnotationEdit) => {
+    const notes = await saveAnnotationEdit(slug, edit)
+    // The server answers with the file as it now stands, so the panel shows what was written.
+    setPrototypes(current =>
+      current.map(candidate => (candidate.slug === slug ? { ...candidate, annotations: notes } : candidate))
+    )
+  }, [])
+
   const applyEdit = useCallback(
     async (edit: AnnotationEdit) => {
       if (prototype === undefined) {
@@ -426,13 +423,7 @@ export function PrototypeLabApp({
       setSaving(true)
       setSaveError(undefined)
       try {
-        const notes = await saveAnnotationEdit(prototype.slug, edit)
-        // The server answers with the file as it now stands, so the panel shows what was written.
-        setPrototypes(current =>
-          current.map(candidate =>
-            candidate.slug === prototype.slug ? { ...candidate, annotations: notes } : candidate
-          )
-        )
+        await writeEdit(prototype.slug, edit)
         setComposing(undefined)
       } catch (thrown) {
         setSaveError(thrown instanceof Error ? thrown.message : String(thrown))
@@ -440,7 +431,7 @@ export function PrototypeLabApp({
         setSaving(false)
       }
     },
-    [prototype]
+    [prototype, writeEdit]
   )
 
   const saveComment = useCallback(
@@ -502,23 +493,6 @@ export function PrototypeLabApp({
    * Saves how the canvas is arranged. The file the server wrote is the one the viewer now holds, so
    * the problem lines about the old file go with it.
    */
-  const arrangeCanvas = useCallback(
-    async (canvas: CanvasFile) => {
-      if (prototype === undefined) {
-        return
-      }
-      await saveCanvas(prototype.slug, canvas)
-      setPrototypes(current =>
-        current.map(candidate =>
-          candidate.slug === prototype.slug
-            ? { ...candidate, canvas, issues: candidate.issues.filter(issue => !issue.startsWith('canvas.json:')) }
-            : candidate
-        )
-      )
-    },
-    [prototype]
-  )
-
   const toggleCollapsed = useCallback((path: string) => {
     setCollapsed(current => {
       const next = new Set(current)
@@ -541,31 +515,37 @@ export function PrototypeLabApp({
     }
   }, [toggles.canvas])
 
-  /** `f` opens the canvas with its arrows, fitted to the whole flow, as the flow map opened; again, it closes it. */
-  const openFlow = useCallback(() => {
-    if (canvasOpen.current && toggles.arrows) {
-      setToggle('canvas', false)
-      return
-    }
-    setCanvasOpening('fit')
-    setToggle('arrows', true)
-    setToggle('canvas', true)
-  }, [setToggle, toggles.arrows])
-
-  // A note belongs to the screen it was written on; a hover to the tree it was made in.
+  // A picked note stays while its prototype is open and its screen on stage, so a handler can show a
+  // screen and pick one of its notes in one go. Note ids repeat between prototypes, so another
+  // prototype always drops the pick, however it was opened: the picker, a link, or the address.
+  // A hover belongs to the tree it was made in.
+  const lastSlug = useRef(state.slug)
   // biome-ignore lint/correctness/useExhaustiveDependencies: the effect runs to clear this state whenever `revision` changes.
   useEffect(() => {
-    setSelectedNoteId(keepNote.current)
-    keepNote.current = undefined
+    const samePrototype = lastSlug.current === state.slug
+    lastSlug.current = state.slug
+    setSelectedNoteId(current => (samePrototype && notes.some(note => note.id === current) ? current : undefined))
     setHoveredPath(undefined)
     setComposing(undefined)
     setSaveError(undefined)
     setNamingError(undefined)
   }, [revision])
 
+  // What the viewer can be made to do, filled in on every render below. The buttons, the keys and the
+  // project's tabs all call these, so each control has one handler. `labActions` forwards to the
+  // latest render's, keeping one identity for the keys' listener and the tabs.
+  const latestActions = useRef<PrototypeLabActions | null>(null)
+  const labActions = useMemo(() => forwardActions(latestActions), [])
+  // A tab left out is listed in the Problems tab, beside what is wrong with the prototype's own files.
+  const { tabs: customTabs, problems: tabProblems } = useMemo(() => usableTabs(givenTabs), [givenTabs])
+
   const canPresent = screen !== undefined
   const presentingScreen = presenting !== undefined && canPresent
+  const ready = prototype !== undefined
   useEffect(() => {
+    if (!ready) {
+      return
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       const typing = target !== null && target.closest('input, textarea, select, [contenteditable]') !== null
@@ -575,34 +555,34 @@ export function PrototypeLabApp({
       // Presenting takes only Esc, and not one the screen used to close its own dialog or menu.
       if (presentingScreen) {
         if (event.key === 'Escape' && !event.defaultPrevented) {
-          stopPresenting()
+          labActions.stopPresenting()
         }
         return
       }
       const named = TOGGLE_KEYS[event.key]
       if (named !== undefined) {
-        toggle(named)
+        labActions.toggle(named)
       }
       if (event.key === 'a' && canvasOpen.current) {
-        toggle('arrows')
+        labActions.toggle('arrows')
       }
       if (event.key === 'f') {
-        openFlow()
+        labActions.openFlow()
       }
-      if (event.key === 'p' && canPresent) {
-        setPresenting('frame')
+      if (event.key === 'p') {
+        labActions.present()
       }
       if (event.key === 'm') {
-        setMeasureOn(on => !on)
+        labActions.toggleMeasure()
       }
       if (event.key === 'Escape') {
-        setSelectedNoteId(undefined)
-        clearComponent()
+        labActions.selectNote(undefined)
+        labActions.pickComponent(undefined)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [canPresent, clearComponent, openFlow, presentingScreen, setPresenting, stopPresenting, toggle])
+  }, [labActions, presentingScreen, ready])
 
   if (prototype === undefined || fullPrototype === undefined) {
     return <EmptyLab />
@@ -627,14 +607,10 @@ export function PrototypeLabApp({
       if (!canOpen(screenId, options?.variant)) {
         return
       }
-      setSelectedNoteId(undefined)
       setToggle('canvas', false)
       session.goToScreen(screenId, options)
     },
-    back: () => {
-      setSelectedNoteId(undefined)
-      session.back()
-    },
+    back: session.back,
     canGoBack: session.canGoBack,
     showHotspots: toggles.hotspots,
     ...(runtimeVersion === undefined ? {} : { version: runtimeVersion }),
@@ -708,6 +684,156 @@ export function PrototypeLabApp({
       }
     }
   }
+  // What the viewer's own buttons offer only under the dev server, or with a bucket set up, the API
+  // refuses in the same places.
+  const canEdit = canEditAnnotations()
+  const canUploadShare = canEdit && shareStatus?.upload === true
+  const requireDevServer = (what: string) => {
+    if (!canEdit) {
+      throw new Error(`prototype-lab: ${what} needs the dev server; a built copy cannot write files.`)
+    }
+  }
+  const requireShareView = (): ShareView => {
+    if (shareView === undefined) {
+      throw new Error('prototype-lab: there is nothing on show to share.')
+    }
+    return shareView
+  }
+
+  const actions: PrototypeLabActions = {
+    openPrototype: slug => {
+      setViewportOverride(undefined)
+      session.openPrototype(slug)
+    },
+    goToScreen: navigation.goToScreen,
+    showScreen: (screenId, variant = DEFAULT_VARIANT) => session.showScreen(screenId, variant),
+    selectVariant: session.selectVariant,
+    back: navigation.back,
+    restart: session.restart,
+    pickVersion: session.pickVersion,
+    pickComponent: session.pickComponent,
+    toggle,
+    setToggle,
+    openFlow: () => {
+      if (toggles.canvas && toggles.arrows) {
+        setToggle('canvas', false)
+        return
+      }
+      setCanvasOpening('fit')
+      setToggle('arrows', true)
+      setToggle('canvas', true)
+    },
+    toggleMeasure: () => setMeasureOn(on => !on),
+    openTab: id => {
+      setPanelTab(id)
+      setToggle('doc', true)
+    },
+    selectNote: setSelectedNoteId,
+    composeComment: () => {
+      requireDevServer('Writing a comment')
+      if (pickedTarget === undefined) {
+        throw new Error('prototype-lab: pick a component before composing a comment on it.')
+      }
+      setComposing('new')
+      setPanelTab('notes')
+      setToggle('doc', true)
+    },
+    setViewport: next => {
+      setViewportOverride(next)
+      setDeviceFrame(undefined)
+    },
+    setDeviceFrame,
+    setZoom: zoom => setDevice(current => ({ ...current, zoom })),
+    present: (mode = 'frame') => {
+      if (canPresent) {
+        setPresenting(mode)
+      }
+    },
+    stopPresenting,
+    showToast: setToast,
+    saveAnnotation: async note => {
+      requireDevServer('Saving a comment')
+      await writeEdit(prototype.slug, { op: 'save', note })
+    },
+    deleteAnnotation: async id => {
+      requireDevServer('Deleting a comment')
+      await writeEdit(prototype.slug, { op: 'delete', id })
+    },
+    nameComponent: async id => {
+      requireDevServer('Naming a component')
+      const source = picked?.source
+      if (source === undefined) {
+        throw new Error('prototype-lab: pick a component that has no id of its own before naming it.')
+      }
+      setNaming(true)
+      setNamingError(undefined)
+      try {
+        await nameElement(source, id)
+        // The screen reloads with the element named; pointing the pick at the new id keeps the link durable.
+        session.pickComponent(id)
+      } catch (thrown) {
+        setNamingError(thrown instanceof Error ? thrown.message : String(thrown))
+        throw thrown
+      } finally {
+        setNaming(false)
+      }
+    },
+    saveCanvas: async canvas => {
+      requireDevServer('Arranging the canvas')
+      await saveCanvasFile(prototype.slug, canvas)
+      // The file the server wrote is the one the viewer now holds, so the problems about the old one go.
+      setPrototypes(current =>
+        current.map(candidate =>
+          candidate.slug === prototype.slug
+            ? { ...candidate, canvas, issues: candidate.issues.filter(issue => !issue.startsWith('canvas.json:')) }
+            : candidate
+        )
+      )
+    },
+    downloadPng: async () => {
+      const frame = inspectRef.current
+      if (frame === null) {
+        throw new Error('There is no screen on show.')
+      }
+      await exportPng(frame, pngFileName(prototype.slug, state.current.screenId, state.current.variant))
+    },
+    downloadShare: async () => {
+      await downloadShare(prototype.slug, await captureView(requireShareView()))
+    },
+    uploadShare: async () => {
+      if (!canUploadShare) {
+        throw new Error('prototype-lab: uploading a share needs the dev server and a bucket set up for it.')
+      }
+      return uploadShare(prototype.slug, await captureView(requireShareView()))
+    },
+    screenElement: () => inspectRef.current,
+  }
+  latestActions.current = actions
+  const labApi: PrototypeLabApi = {
+    prototypes,
+    prototype: fullPrototype,
+    versionPrototype: prototype,
+    screen,
+    screenId: state.current.screenId,
+    variant: state.current.variant,
+    component: state.component,
+    componentTree: tree,
+    version: state.version,
+    canGoBack: session.canGoBack,
+    toggles,
+    measuring,
+    panelTab,
+    viewport,
+    deviceFrame,
+    zoom: device.zoom,
+    presenting,
+    notes,
+    selectedNoteId,
+    canEdit,
+    canUploadShare,
+    ...labActions,
+  }
+
   const shareButton =
     shareView === undefined ? undefined : (
       <ShareButton
@@ -715,8 +841,8 @@ export function PrototypeLabApp({
         {...(shareView.component === undefined ? {} : { component: shareView.component })}
         commentCount={shareView.comments.reduce((count, group) => count + group.notes.length, 0)}
         {...(shareStatus === undefined || !canEditAnnotations() ? {} : { status: shareStatus })}
-        onUpload={async () => uploadShare(prototype.slug, await captureView(shareView))}
-        onDownload={async () => downloadShare(prototype.slug, await captureView(shareView))}
+        onUpload={actions.uploadShare}
+        onDownload={actions.downloadShare}
       />
     )
 
@@ -732,17 +858,11 @@ export function PrototypeLabApp({
       {...(pickedStory === undefined ? {} : { storybookLink: pickedStory })}
       canOpenSource={canEditAnnotations()}
       inspecting={toggles.inspect}
-      onToggleInspect={() => toggle('inspect')}
+      onToggleInspect={() => actions.toggle('inspect')}
       measuring={measuring}
-      onToggleMeasure={() => setMeasureOn(on => !on)}
+      onToggleMeasure={actions.toggleMeasure}
       measurements={measurements}
-      onDownloadScreen={async () => {
-        const frame = inspectRef.current
-        if (frame === null) {
-          throw new Error('There is no screen on show.')
-        }
-        await exportPng(frame, pngFileName(prototype.slug, state.current.screenId, state.current.variant))
-      }}
+      onDownloadScreen={actions.downloadPng}
     />
   )
 
@@ -777,38 +897,26 @@ export function PrototypeLabApp({
         <ViewerHeader
           prototypes={prototypes}
           slug={prototype.slug}
-          onOpenPrototype={slug => {
-            setViewportOverride(undefined)
-            setSelectedNoteId(undefined)
-            session.openPrototype(slug)
-          }}
-          {...(viewportSwitcher
-            ? {
-                viewport,
-                onViewportChange: (next: ScreenViewport) => {
-                  setViewportOverride(next)
-                  setDeviceFrame(undefined)
-                },
-              }
-            : {})}
+          onOpenPrototype={actions.openPrototype}
+          {...(viewportSwitcher ? { viewport, onViewportChange: actions.setViewport } : {})}
           toggles={toggles}
-          onToggle={toggle}
+          onToggle={actions.toggle}
           noteCount={notes.length}
           canGoBack={session.canGoBack}
-          onBack={navigation.back}
-          onRestart={session.restart}
+          onBack={actions.back}
+          onRestart={actions.restart}
           device={{
             frame: deviceFrame,
-            onFrame: setDeviceFrame,
+            onFrame: actions.setDeviceFrame,
             defaultSize: defaultFrameSize,
             defaultName,
             zoom: device.zoom,
-            onZoom: zoom => setDevice(current => ({ ...current, zoom })),
+            onZoom: actions.setZoom,
           }}
-          {...(canPresent ? { onPresent: () => setPresenting('frame') } : {})}
+          {...(canPresent ? { onPresent: () => actions.present() } : {})}
           {...(versions === undefined ? {} : { versions })}
           {...(state.version === undefined ? {} : { version: state.version })}
-          onVersionChange={session.pickVersion}
+          onVersionChange={actions.pickVersion}
           {...(player === undefined ? {} : { playerHref: player })}
           share={shareButton}
         />
@@ -841,7 +949,8 @@ export function PrototypeLabApp({
                 ...(picked?.source === undefined || !canEditAnnotations()
                   ? {}
                   : { suggestedName: picked.suggestedName }),
-                onName: nameComponent,
+                // The form shows the error the action rejects with.
+                onName: id => void actions.nameComponent(id).catch(() => undefined),
                 naming,
                 ...(namingError === undefined ? {} : { namingError }),
               }}
@@ -866,7 +975,7 @@ export function PrototypeLabApp({
                 showHotspots={toggles.hotspots}
                 showNotes={toggles.notes}
                 arrows={toggles.arrows}
-                onToggleArrows={() => toggle('arrows')}
+                onToggleArrows={() => actions.toggle('arrows')}
                 {...(deviceFrame !== undefined
                   ? { frameSize: deviceFrame }
                   : viewportOverride === undefined
@@ -882,20 +991,15 @@ export function PrototypeLabApp({
                 }}
                 selectedNoteId={selectedNoteId}
                 onPin={(screenId, variant, noteId) => {
-                  const moving = screenId !== state.current.screenId || variant !== state.current.variant
-                  if (moving) {
-                    keepNote.current = noteId
-                  }
-                  session.showScreen(screenId, variant)
-                  setSelectedNoteId(noteId)
+                  actions.showScreen(screenId, variant)
+                  actions.selectNote(noteId)
                   if (noteId !== undefined) {
-                    setPanelTab('notes')
-                    setToggle('doc', true)
+                    actions.openTab('notes')
                   }
                 }}
                 opening={canvasOpening}
                 canArrange={canEditAnnotations()}
-                onArrange={arrangeCanvas}
+                onArrange={actions.saveCanvas}
                 canOpen={canOpen}
                 inspecting={toggles.inspect}
                 onInspectRoot={onInspectRoot}
@@ -951,7 +1055,11 @@ export function PrototypeLabApp({
 
           <SlidePanel open={toggles.doc} side='right' widthClass='w-96' animate={!toggles.canvas}>
             <SidePanel
-              prototype={fullPrototype}
+              prototype={
+                tabProblems.length === 0
+                  ? fullPrototype
+                  : { ...fullPrototype, issues: [...fullPrototype.issues, ...tabProblems] }
+              }
               tab={panelTab}
               onTabChange={setPanelTab}
               notes={notes}
@@ -975,6 +1083,7 @@ export function PrototypeLabApp({
               author={author}
               saving={saving}
               dev={devPanel}
+              custom={{ tabs: customTabs, api: labApi }}
               {...(chipVersions === undefined ? {} : { chipVersions })}
               {...(saveError === undefined ? {} : { saveError })}
             />

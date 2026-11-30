@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anchor } from '../components/anchor'
 import { ScreenLink } from '../components/screen-link'
 import { type AnnotationEdit, applyAnnotationEdit } from '../lib/annotation-edit'
 import { buildPrototypes } from '../lib/discovery'
+import type { CustomPanelTab, PanelTabProps } from './lab-api'
 import { PrototypeLabApp } from './prototype-lab-app'
 
 function HomeScreen() {
@@ -917,6 +919,252 @@ describe('PrototypeLabApp', () => {
     // The form belongs to the element it was opened on, so the next one starts again.
     expect(screen.queryByLabelText('Element name')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Name this element' })).toBeInTheDocument()
+  })
+
+  describe('custom panel tabs', () => {
+    function ControlTab({ api }: PanelTabProps) {
+      return (
+        <div>
+          <p>On stage: {api.screenId}</p>
+          <p>Viewport: {api.viewport}</p>
+          <p>Picked note: {api.selectedNoteId ?? 'none'}</p>
+          <button type='button' onClick={() => api.goToScreen('review')}>
+            Jump to review
+          </button>
+          <button type='button' onClick={() => api.goToScreen('home')}>
+            Jump home
+          </button>
+          <button
+            type='button'
+            onClick={() => {
+              api.showScreen('review')
+              api.selectNote('n2')
+            }}
+          >
+            Open the review note
+          </button>
+          <button
+            type='button'
+            onClick={() => {
+              api.pickComponent('book-follow-up')
+            }}
+          >
+            Pick the button
+          </button>
+          <button type='button' onClick={() => api.composeComment()}>
+            Comment from the tab
+          </button>
+          <button type='button' onClick={() => api.setViewport('mobile')}>
+            Phone
+          </button>
+          <button type='button' onClick={() => api.openTab('doc')}>
+            Read the doc
+          </button>
+        </div>
+      )
+    }
+
+    const controlTab: CustomPanelTab = {
+      id: 'control',
+      label: api => `Control (${api.notes.length})`,
+      component: ControlTab,
+    }
+
+    it('adds the tab after the built-in ones and gives it the viewer API', async () => {
+      await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} tabs={[controlTab]} />)
+
+      const tabs = screen.getAllByRole('tab').map(trigger => trigger.textContent)
+      expect(tabs.at(-1)).toBe('Control (1)')
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Control (1)' }))
+      expect(screen.getByText('On stage: home')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Jump to review' }))
+      expect(screen.getByRole('heading', { name: 'Review your visit' })).toBeInTheDocument()
+      expect(screen.getByText('On stage: review')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Phone' }))
+      expect(screen.getByText('Viewport: mobile')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Read the doc' }))
+      expect(screen.getByRole('tab', { name: 'Doc' })).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('picks a note on another screen, and drops it once that screen is left', async () => {
+      await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} tabs={[controlTab]} />)
+      await userEvent.click(screen.getByRole('tab', { name: /Control/ }))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Open the review note' }))
+      expect(screen.getByText('On stage: review')).toBeInTheDocument()
+      expect(screen.getByText('Picked note: n2')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Jump home' }))
+      expect(screen.getByText('Picked note: none')).toBeInTheDocument()
+
+      // Coming back does not bring the old pick back with it.
+      await userEvent.click(screen.getByRole('button', { name: 'Jump to review' }))
+      expect(screen.getByText('On stage: review')).toBeInTheDocument()
+      expect(screen.getByText('Picked note: none')).toBeInTheDocument()
+    })
+
+    it('drops a pick when the address opens another prototype that reuses its id', async () => {
+      const Home = () => <h1>Twin home</h1>
+      const twins = buildPrototypes({
+        docs: {
+          '../../prototypes/alpha/prototype.md': '---\ntitle: Alpha\nentry: home\n---\n',
+          '../../prototypes/beta/prototype.md': '---\ntitle: Beta\nentry: home\n---\n',
+        },
+        annotations: {
+          '../../prototypes/alpha/annotations.json': {
+            notes: [{ id: 'use-one-button', screen: 'home', target: 'cta', title: 'Alpha: use one button' }],
+          },
+          '../../prototypes/beta/annotations.json': {
+            notes: [{ id: 'use-one-button', screen: 'home', target: 'cta', title: 'Beta: use one button' }],
+          },
+        },
+        screens: {
+          '../../prototypes/alpha/screens/10-home.tsx': { default: Home },
+          '../../prototypes/beta/screens/10-home.tsx': { default: Home },
+        },
+      })
+      function PickTab({ api }: PanelTabProps) {
+        return (
+          <div>
+            <p>Open: {api.prototype.slug}</p>
+            <p>Picked note: {api.selectedNoteId ?? 'none'}</p>
+            <button type='button' onClick={() => api.selectNote('use-one-button')}>
+              Pick it
+            </button>
+          </div>
+        )
+      }
+      window.location.hash = '#/p/alpha/home'
+      await renderWithDocPanel(
+        <PrototypeLabApp prototypes={twins} tabs={[{ id: 'pick', label: 'Pick', component: PickTab }]} />
+      )
+      await userEvent.click(screen.getByRole('tab', { name: 'Pick' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Pick it' }))
+      expect(screen.getByText('Picked note: use-one-button')).toBeInTheDocument()
+
+      window.location.hash = '#/p/beta/home'
+      fireEvent(window, new HashChangeEvent('hashchange'))
+
+      expect(await screen.findByText('Open: beta')).toBeInTheDocument()
+      expect(screen.getByText('Picked note: none')).toBeInTheDocument()
+    })
+
+    it('opens the comment form on the component the tab picked', async () => {
+      await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} tabs={[controlTab]} />)
+      await userEvent.click(screen.getByRole('tab', { name: /Control/ }))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Pick the button' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Comment from the tab' }))
+
+      expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('textbox', { name: /Title/ })).toBeInTheDocument()
+    })
+
+    it('refuses file writes and uploads in a built copy, as the viewer does', async () => {
+      vi.stubEnv('DEV', false)
+      function WriterTab({ api }: PanelTabProps) {
+        const [refusal, setRefusal] = useState('none')
+        const note = { id: 'n9', screen: 'home', target: 'task-count', kind: 'question' as const, title: 'Hi' }
+        return (
+          <div>
+            <p>Can edit: {String(api.canEdit)}</p>
+            <p>Can upload: {String(api.canUploadShare)}</p>
+            <p>Refusal: {refusal}</p>
+            <button type='button' onClick={() => api.saveAnnotation(note).catch(error => setRefusal(error.message))}>
+              Save a note
+            </button>
+            <button type='button' onClick={() => api.uploadShare().catch(error => setRefusal(error.message))}>
+              Upload
+            </button>
+            <button
+              type='button'
+              onClick={() => {
+                api.pickComponent('task-count')
+                try {
+                  api.composeComment()
+                } catch (error) {
+                  setRefusal((error as Error).message)
+                }
+              }}
+            >
+              Compose
+            </button>
+          </div>
+        )
+      }
+      await renderWithDocPanel(
+        <PrototypeLabApp
+          prototypes={prototypes}
+          share={{ upload: true }}
+          tabs={[{ id: 'writer', label: 'Writer', component: WriterTab }]}
+        />
+      )
+      await userEvent.click(screen.getByRole('tab', { name: 'Writer' }))
+      expect(screen.getByText('Can edit: false')).toBeInTheDocument()
+      expect(screen.getByText('Can upload: false')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Save a note' }))
+      expect(await screen.findByText(/Refusal: .*Saving a comment needs the dev server/)).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Upload' }))
+      expect(await screen.findByText(/Refusal: .*uploading a share needs the dev server/)).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Compose' }))
+      expect(await screen.findByText(/Refusal: .*Writing a comment needs the dev server/)).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: /Title/ })).not.toBeInTheDocument()
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('annotations'), expect.anything())
+    })
+
+    it('falls back to the id when a label throws, and keeps the viewer up', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const fragile: CustomPanelTab = {
+        id: 'fragile',
+        label: api => {
+          if (api.screenId === 'review') {
+            throw new Error('Label exploded')
+          }
+          return 'Fragile'
+        },
+        component: () => null,
+      }
+      await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} tabs={[fragile]} />)
+      expect(screen.getByRole('tab', { name: 'Fragile' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Book a visit' }))
+
+      expect(screen.getByRole('heading', { name: 'Review your visit' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'fragile' })).toBeInTheDocument()
+    })
+
+    it('keeps a tab that throws from taking the viewer down', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const Broken = () => {
+        throw new Error('Tab exploded')
+      }
+      await renderWithDocPanel(
+        <PrototypeLabApp prototypes={prototypes} tabs={[{ id: 'broken', label: 'Broken', component: Broken }]} />
+      )
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Broken' }))
+
+      expect(screen.getByText(/This tab failed to render/)).toBeInTheDocument()
+
+      expect(screen.getByRole('heading', { name: 'Good morning' })).toBeInTheDocument()
+    })
+
+    it('lists a tab it leaves out in the Problems tab', async () => {
+      await renderWithDocPanel(
+        <PrototypeLabApp prototypes={prototypes} tabs={[{ id: 'notes', label: 'Mine', component: () => null }]} />
+      )
+
+      expect(screen.queryByRole('tab', { name: 'Mine' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('tab', { name: /Problems/ }))
+      expect(screen.getByText(/takes a built-in tab's id/)).toBeInTheDocument()
+    })
   })
 
   it('explains how to start when there are no prototypes', () => {

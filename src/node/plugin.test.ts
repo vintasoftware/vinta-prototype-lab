@@ -15,6 +15,7 @@ import {
   playerFile,
   prototypeLab,
   resolvePrototypesDir,
+  resolveTabsFile,
 } from './plugin'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -94,6 +95,35 @@ describe('entryCode', () => {
     const code = entryCode({ root: '/project', prototypesDir: '/project/prototypes', css: [], viewportSwitcher: false })
 
     expect(code).toContain('{"viewportSwitcher":false}')
+  })
+
+  it("imports the project's tabs module and hands its default export to the viewer", () => {
+    const code = entryCode({
+      root: '/project',
+      prototypesDir: '/project/prototypes',
+      css: [],
+      player: 'tours.html',
+      tabsFile: '/project/design/lab.tabs.tsx',
+    })
+
+    expect(code).toContain('import tabs from "/design/lab.tabs.tsx"')
+    expect(code).toContain(
+      'mountViewer({ docs, annotations, screens, canvases }, { ...{"player":"tours.html"}, tabs })'
+    )
+  })
+})
+
+describe('resolveTabsFile', () => {
+  it('finds a module inside the root', () => {
+    expect(resolveTabsFile(repo, 'example/prototype-lab.tabs.tsx')).toBe(
+      path.join(repo, 'example/prototype-lab.tabs.tsx')
+    )
+  })
+
+  it('refuses one outside the root, or one that is not a file', () => {
+    expect(() => resolveTabsFile(repo, '../tabs.tsx')).toThrow(/outside the project root/)
+    expect(() => resolveTabsFile(repo, 'example/missing.tabs.tsx')).toThrow(/is not a file/)
+    expect(() => resolveTabsFile(repo, 'example')).toThrow(/is not a file/)
   })
 })
 
