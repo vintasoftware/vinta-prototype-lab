@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
@@ -73,6 +73,12 @@ export interface PrototypeLabOptions {
    * can be. Pass `false` to keep the upload out of the viewer. Downloading a copy works either way.
    */
   share?: ShareOptions | false
+  /**
+   * A module that adds tabs to the viewer's right-hand panel, e.g. `./prototype-lab.tabs.tsx`. Its
+   * default export is the list of tabs (`definePanelTabs([...])`); each tab's component is given
+   * the whole viewer API. The guided tour player leaves them out.
+   */
+  tabs?: string
 }
 
 export type PlayerOptions = PlayerText & { fileName?: string; outDir?: string }
@@ -90,14 +96,20 @@ function toPosix(file: string): string {
   return file.split(path.sep).join('/')
 }
 
-/** The prototypes folder as an absolute path, or an error saying what is wrong with it. */
-export function resolvePrototypesDir(root: string, dir = PROTOTYPES_FOLDER): string {
-  const resolved = path.resolve(root, dir)
+/** A path from the root as an absolute one, or an error when it leads outside the root. */
+function resolveInsideRoot(root: string, file: string, what: string): string {
+  const resolved = path.resolve(root, file)
   const inside = path.relative(root, resolved)
 
   if (inside.startsWith('..') || path.isAbsolute(inside)) {
-    throw new Error(`prototype-lab: "${dir}" is outside the project root ${root}. Keep the prototypes inside it.`)
+    throw new Error(`prototype-lab: "${file}" is outside the project root ${root}. Keep ${what} inside it.`)
   }
+  return resolved
+}
+
+/** The prototypes folder as an absolute path, or an error saying what is wrong with it. */
+export function resolvePrototypesDir(root: string, dir = PROTOTYPES_FOLDER): string {
+  const resolved = resolveInsideRoot(root, dir, 'the prototypes')
   if (path.basename(resolved) !== PROTOTYPES_FOLDER) {
     throw new Error(`prototype-lab: the prototypes folder must be named "${PROTOTYPES_FOLDER}", got "${dir}".`)
   }
@@ -114,6 +126,8 @@ export interface EntryOptions {
   player?: string
   /** Whether the dev server can upload shares, and if not, what it is missing. Left out of a build. */
   share?: ShareStatus
+  /** The project's panel tabs module, as `resolveTabsFile` found it. */
+  tabsFile?: string
 }
 
 /**
@@ -131,6 +145,7 @@ export function entryCode({
   viewportSwitcher,
   player,
   share,
+  tabsFile,
 }: EntryOptions): string {
   const base = `/${toPosix(path.relative(root, prototypesDir))}`
   const stylesheets =
@@ -144,10 +159,15 @@ export function entryCode({
     ...(share === undefined ? {} : { share }),
   }
 
+  const json = JSON.stringify(options)
+
   return [
     `import '${PACKAGE_NAME}/viewer.css'`,
     ...stylesheets.map(file => `import ${JSON.stringify(file)}`),
     `import { mountViewer } from '${PACKAGE_NAME}'`,
+    ...(tabsFile === undefined
+      ? []
+      : [`import tabs from ${JSON.stringify(`/${toPosix(path.relative(root, tabsFile))}`)}`]),
     '',
     // `**` reaches prototypes inside group folders, e.g. `billing/refunds/prototype.md`.
     `const docs = import.meta.glob('${base}/**/prototype.md', { query: '?raw', import: 'default', eager: true })`,
@@ -155,7 +175,7 @@ export function entryCode({
     `const canvases = import.meta.glob('${base}/**/canvas.json', { import: 'default', eager: true })`,
     `const screens = import.meta.glob('${base}/**/screens/*.tsx', { eager: true })`,
     '',
-    `mountViewer({ docs, annotations, screens, canvases }, ${JSON.stringify(options)})`,
+    `mountViewer({ docs, annotations, screens, canvases }, ${tabsFile === undefined ? json : `{ ...${json}, tabs }`})`,
     '',
   ].join('\n')
 }
@@ -250,6 +270,15 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
 }
 
+/** The panel tabs module as an absolute path, or an error saying what is wrong with it. */
+export function resolveTabsFile(root: string, tabs: string): string {
+  const resolved = resolveInsideRoot(root, tabs, 'the tabs module')
+  if (!existsSync(resolved) || !statSync(resolved).isFile()) {
+    throw new Error(`prototype-lab: the tabs module "${tabs}" is not a file (looked for ${resolved}).`)
+  }
+  return resolved
+}
+
 /** The page the viewer runs in. It exists only in memory, so a project's own `index.html` is left alone. */
 export function indexHtml(title: string): string {
   return `<!doctype html>
@@ -274,6 +303,7 @@ export function indexHtml(title: string): string {
 function viewerPlugin(
   root: string,
   prototypesDir: string,
+  tabsFile: string | undefined,
   options: PrototypeLabOptions,
   shareSetup: () => ShareSetup | undefined
 ): Plugin {
@@ -348,6 +378,7 @@ function viewerPlugin(
           ...(existsSync(tourPlayerPath) ? { player: tourPlayer.name } : {}),
           // Known only to the dev server; a build has no server to upload through.
           ...(share === undefined ? {} : { share: shareStatus(share) }),
+          ...(tabsFile === undefined ? {} : { tabsFile }),
         })
       }
       if (id === htmlPath) {
@@ -444,10 +475,11 @@ function playerSingleFile(options: PrototypeLabOptions): Plugin {
 export function prototypeLab(options: PrototypeLabOptions = {}): PluginOption[] {
   const root = path.resolve(options.root ?? process.cwd())
   const prototypesDir = resolvePrototypesDir(root, options.dir)
+  const tabsFile = options.tabs === undefined ? undefined : resolveTabsFile(root, options.tabs)
   let setup: ShareSetup | undefined
 
   return [
-    viewerPlugin(root, prototypesDir, options, () => setup),
+    viewerPlugin(root, prototypesDir, tabsFile, options, () => setup),
     playerSingleFile(options),
     stampJsxSource({ root }),
     annotationsWriter({ prototypesDir, root }),

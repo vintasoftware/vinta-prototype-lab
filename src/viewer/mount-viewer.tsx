@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { buildPrototypes, type PrototypeSources } from '../lib/discovery'
 import type { StorybookOptions } from '../lib/storybook-links'
+import type { CustomPanelTab } from './lab-api'
 import { PrototypeLabApp } from './prototype-lab-app'
 import type { ShareStatus } from './share'
 
@@ -17,6 +18,8 @@ export interface ViewerOptions {
   player?: string
   /** Whether the dev server can upload shares. The plugin passes it under the dev server only. */
   share?: ShareStatus
+  /** The project's own tabs for the right-hand panel. The plugin passes the ones its `tabs` module exports. */
+  tabs?: readonly CustomPanelTab[]
 }
 
 /**
@@ -40,6 +43,7 @@ export function mountViewer(
         {...(options.viewportSwitcher === undefined ? {} : { viewportSwitcher: options.viewportSwitcher })}
         {...(options.player === undefined ? {} : { player: options.player })}
         {...(options.share === undefined ? {} : { share: options.share })}
+        {...(options.tabs === undefined ? {} : { tabs: options.tabs })}
       />
     </StrictMode>
   )

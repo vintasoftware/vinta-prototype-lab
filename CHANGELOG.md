@@ -3,6 +3,17 @@
 All notable changes to this package are recorded here. Versions follow
 [semver](https://semver.org/); each one is released from a `v`-prefixed tag such as `v0.1.0`.
 
+## [Unreleased]
+
+### Added
+
+- **Custom panel tabs**: a project adds its own tabs to the right-hand panel with the plugin's
+  `tabs` option, naming a module whose default export is `definePanelTabs([...])`. Each tab's
+  component gets the whole viewer API (`PrototypeLabApi`): what is on show, and the same handlers
+  the viewer's own buttons and keys call, to navigate, switch views and tabs, inspect and measure,
+  present, comment, name components, arrange the canvas, download a PNG, and download or upload a
+  share. Writes and uploads are refused where the viewer's own buttons are absent.
+
 ## [0.5.0] - 2026-11-24
 
 ### Added

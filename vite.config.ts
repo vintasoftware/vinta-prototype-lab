@@ -19,6 +19,7 @@ export default defineConfig({
       css: 'example/styles.css',
       storybook: false,
       player: { outDir: 'example-player' },
+      tabs: 'example/prototype-lab.tabs.tsx',
     }),
   ],
   resolve: {
