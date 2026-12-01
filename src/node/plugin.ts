@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 import type { Plugin, PluginOption } from 'vite'
 import { annotationsWriter } from '../dev/annotations-writer'
 import { ownBuildReload } from '../dev/own-build-reload'
+import { packageWatch } from '../dev/package-watch'
 import { type ShareOptions, type ShareSetup, type ShareStatus, shareStatus, shareUploader } from '../dev/share-uploader'
 import { stampJsxSource } from '../dev/stamp-jsx-source'
 import type { StorybookOptions } from '../lib/storybook-links'
@@ -79,6 +80,13 @@ export interface PrototypeLabOptions {
    * the whole viewer API. The guided tour player leaves them out.
    */
   tabs?: string
+  /**
+   * Packages the dev server watches, reloading the page when their files change, e.g. the
+   * component library the screens import while it is rebuilt beside them (`['@acme/ui']`). Vite
+   * watches the project's own files and linked packages outside `node_modules` already; this is for
+   * a package installed in `node_modules`, or one Vite pre-bundles, which it bundles again.
+   */
+  watchPackages?: string[]
 }
 
 export type PlayerOptions = PlayerText & { fileName?: string; outDir?: string }
@@ -491,6 +499,7 @@ export function prototypeLab(options: PrototypeLabOptions = {}): PluginOption[] 
     }),
     // This file runs from the package's build folder, which the page imports the viewer from.
     ownBuildReload(path.dirname(fileURLToPath(import.meta.url))),
+    packageWatch(root, options.watchPackages ?? []),
     ...(options.tailwind === false ? [] : [tailwindcss()]),
     ...(options.react === false ? [] : [react()]),
   ]

@@ -30,6 +30,11 @@ describe('optionsFromFlags', () => {
     expect(optionsFromFlags('/project', { noViewportSwitcher: true }).viewportSwitcher).toBe(false)
     expect(optionsFromFlags('/project', {})).not.toHaveProperty('viewportSwitcher')
   })
+
+  it('passes the packages to watch', () => {
+    expect(optionsFromFlags('/project', { watchPackages: ['@acme/ui'] }).watchPackages).toEqual(['@acme/ui'])
+    expect(optionsFromFlags('/project', { watchPackages: [] })).not.toHaveProperty('watchPackages')
+  })
 })
 
 describe('config files', () => {

@@ -47,6 +47,7 @@ import { distinctScreens, resolveScreen } from '../lib/discovery'
 import { exportPng, pngFileName } from '../lib/export-png'
 import { type FlowNodeKey, flowNodeKey, type ScreenLinks } from '../lib/flow-graph'
 import { boxModel, measureBetween } from '../lib/measure'
+import { readPanelMemory, writePanelMemory } from '../lib/panel-memory'
 import { type PresentMode, presentModeIn, writePresenting } from '../lib/present-param'
 import { SOURCE_ATTRIBUTE, suggestAnchorId } from '../lib/source-ref'
 import { nextPaint } from '../lib/static-snapshot'
@@ -59,6 +60,7 @@ import { type CommentDraft, chosenName } from './comment-composer'
 import { DevPanel } from './dev-panel'
 import { EmptyLab } from './empty-lab'
 import {
+  BUILT_IN_PANEL_TABS,
   type CustomPanelTab,
   forwardActions,
   type PrototypeLabActions,
@@ -196,7 +198,12 @@ export function PrototypeLabApp({
   const visibleBox = useVisibleBox()
   const [stageRef, stageSize] = useElementSize<HTMLElement>()
 
-  const { toggles, toggle, setToggle } = useViewToggles()
+  // The panels open as they were left, so the reload that follows a changed file keeps them.
+  const [rememberedPanels] = useState(readPanelMemory)
+  const { toggles, toggle, setToggle } = useViewToggles({
+    ...(rememberedPanels.screens === undefined ? {} : { screens: rememberedPanels.screens }),
+    ...(rememberedPanels.doc === undefined ? {} : { doc: rememberedPanels.doc }),
+  })
   const [selectedNoteId, setSelectedNoteId] = useState<string | undefined>(undefined)
   const [hoveredPath, setHoveredPath] = useState<string | undefined>(undefined)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
@@ -248,7 +255,10 @@ export function PrototypeLabApp({
   }, [probed, fullPrototype, versions, state.version])
   // How the canvas opens: `v` centres it on the screen open now; `f`, the old flow map key, fits it all.
   const [canvasOpening, setCanvasOpening] = useState<'fit' | 'selection'>('selection')
-  const [panelTab, setPanelTab] = useState<PanelTab>('doc')
+  const [panelTab, setPanelTab] = useState<PanelTab>(rememberedPanels.tab ?? 'doc')
+  useEffect(() => {
+    writePanelMemory({ screens: toggles.screens, doc: toggles.doc, tab: panelTab })
+  }, [toggles.screens, toggles.doc, panelTab])
   // Turning Inspect on, from any button or key, opens the Dev tab, which is where a picked element
   // is explained; a comment being written keeps its tab. Turning it off closes the panel again when
   // the Dev tab is what it shows, and leaves any other tab open.
@@ -538,6 +548,14 @@ export function PrototypeLabApp({
   const labActions = useMemo(() => forwardActions(latestActions), [])
   // A tab left out is listed in the Problems tab, beside what is wrong with the prototype's own files.
   const { tabs: customTabs, problems: tabProblems } = useMemo(() => usableTabs(givenTabs), [givenTabs])
+  // A remembered tab the project has since removed would leave the panel blank; show the doc instead.
+  useEffect(() => {
+    const known =
+      (BUILT_IN_PANEL_TABS as readonly string[]).includes(panelTab) || customTabs.some(tab => tab.id === panelTab)
+    if (!known) {
+      setPanelTab('doc')
+    }
+  }, [panelTab, customTabs])
 
   const canPresent = screen !== undefined
   const presentingScreen = presenting !== undefined && canPresent

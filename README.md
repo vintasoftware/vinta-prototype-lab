@@ -41,7 +41,8 @@ page is served from memory, so an `index.html` the project already has is left a
 | `prototype-lab install-skill` | Copies the [build-prototype](#the-build-prototype-agent-skill) skill in.       |
 
 `dev`, `build` and `preview` take `--dir`, `--css` (repeat it for several files), `--storybook <url>`,
-`--no-storybook`, `--no-viewport-switcher`, `--port`, `--host`, `--open` and `--out-dir`. `prototype-lab --help` lists them all.
+`--no-storybook`, `--no-viewport-switcher`, `--port`, `--host`, `--open` and `--out-dir`; `dev` also takes
+`--watch-package <name>` (see [Reloading on changes](#reloading-on-changes)). `prototype-lab --help` lists them all.
 Add `prototype-lab-dist/` and `prototype-lab-player/` to `.gitignore`.
 
 The copy from `build` can be deployed to any static host as it is. It keeps what only makes sense
@@ -85,9 +86,24 @@ export default defineConfig({
 | `player`    | `{}`             | The [tour player](#guided-tours-the-player)'s home page text and file name.               |
 | `share`     | `{}`             | The bucket the [Share button](#sharing-a-static-copy) uploads to. `false` keeps uploads out of the viewer. |
 | `tabs`      | none             | A module that adds [custom tabs](#custom-panel-tabs) to the right-hand panel.             |
+| `watchPackages` | `[]`         | Installed packages, such as a component library, whose changes [reload the page](#reloading-on-changes). |
 
 The plugin works in any Vite config, not only this file — `prototype-lab.config.ts` exists so the
 viewer stays out of the project's own app config.
+
+### Reloading on changes
+
+`prototype-lab dev` reloads the page whenever a prototype's files change: its screens,
+`prototype.md`, `annotations.json`, and whatever the screens import from the project. So does a
+component library linked in from outside `node_modules` (a workspace package, `npm link`), which
+Vite watches like the project's own files. The viewer keeps the panels as they were across the
+reload.
+
+Vite does not watch `node_modules`, though, and serves the packages there from a copy it bundled
+once. Name the component library with `watchPackages: ['@acme/ui']` (or
+`--watch-package @acme/ui`), and a change to its files — the library being rebuilt into
+`node_modules` — bundles the dependencies again and reloads the page. That restarts the dev server,
+so it takes a second or two.
 
 ## Styles
 
@@ -651,7 +667,8 @@ read. Images and fonts served by the dev server are embedded in the page.
   screen that is not there. The viewer never fails to start over a broken prototype.
 - **Either side closes.** The icon beside the title closes the screens rail; the one at the far
   right closes the doc panel. With both shut, the screen or the canvas has the window to
-  itself, which is what you want when presenting or reading a wide desktop screen.
+  itself, which is what you want when presenting or reading a wide desktop screen. The browser
+  remembers which panels are open and the right-hand panel's tab, so a reload opens them the same way.
 - **Deep links.** The URL carries the screen: `#/p/patient-booking/choose-time/no-slots`, and the
   picked component with it. Paste it into a ticket. In-prototype **Back** is the flow's own back, so
   the URL is replaced rather than pushed.

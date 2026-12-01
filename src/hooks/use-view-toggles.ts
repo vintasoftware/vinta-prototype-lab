@@ -46,9 +46,11 @@ export interface ViewToggleState {
  *
  * Holding them together is what keeps a new toggle from being four separate additions — a piece of
  * state, a key, a pair of props, and a button.
+ *
+ * `opening` overrides how the viewer opens, as the panels remembered from an earlier visit do.
  */
-export function useViewToggles(): ViewToggleState {
-  const [toggles, setToggles] = useState<ViewToggles>(OPENING_TOGGLES)
+export function useViewToggles(opening: Partial<ViewToggles> = {}): ViewToggleState {
+  const [toggles, setToggles] = useState<ViewToggles>(() => ({ ...OPENING_TOGGLES, ...opening }))
 
   const toggle = useCallback((name: ViewToggle) => {
     setToggles(current => ({ ...current, [name]: !current[name] }))

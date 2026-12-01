@@ -211,6 +211,7 @@ describe('prototypeLab', () => {
       'prototype-lab:annotations-writer',
       'prototype-lab:share-uploader',
       'prototype-lab:own-build-reload',
+      'prototype-lab:package-watch',
     ])
   })
 })

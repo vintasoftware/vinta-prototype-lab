@@ -3,6 +3,18 @@
 All notable changes to this package are recorded here. Versions follow
 [semver](https://semver.org/); each one is released from a `v`-prefixed tag such as `v0.1.0`.
 
+## [Unreleased]
+
+### Added
+
+- **The side panels survive a reload**: the browser remembers whether the screens rail and the
+  right-hand panel are open, and the panel's tab, so the reload that follows a changed file, or the
+  browser's own, opens them the same way.
+- **Watching installed packages**: `watchPackages: ['@acme/ui']` (or `--watch-package @acme/ui`)
+  reloads the page when a package in `node_modules` changes, such as a component library rebuilt
+  beside the prototypes. Vite neither watches `node_modules` nor rereads a package it bundled, so
+  the dev server bundles the dependencies again and the page reloads.
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

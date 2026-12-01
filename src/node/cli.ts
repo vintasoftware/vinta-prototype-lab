@@ -31,6 +31,9 @@ Viewer options (dev, build, preview, player)
   --no-storybook      Show no Storybook links
   --no-viewport-switcher
                       Hide the Mobile / Tablet / Desktop switcher, for a single form factor
+  --watch-package <name>
+                      Reload the page when this installed package changes, e.g. a component
+                      library rebuilt beside the prototypes; repeat for more than one (dev only)
   --config <path>     Vite config to use (default: prototype-lab.config.{ts,mts,js,mjs} when present)
   --port <number>     Port to serve on
   --host              Listen on the network too
@@ -75,6 +78,7 @@ export interface ViewerFlags {
   storybook?: string | undefined
   noStorybook?: boolean | undefined
   noViewportSwitcher?: boolean | undefined
+  watchPackages?: string[] | undefined
 }
 
 /** The plugin options the command-line flags ask for. */
@@ -94,6 +98,9 @@ export function optionsFromFlags(root: string, flags: ViewerFlags): PrototypeLab
   if (flags.noViewportSwitcher === true) {
     options.viewportSwitcher = false
   }
+  if (flags.watchPackages !== undefined && flags.watchPackages.length > 0) {
+    options.watchPackages = flags.watchPackages
+  }
   return options
 }
 
@@ -112,6 +119,7 @@ export function viewerConfig(root: string, configFile: string | undefined, flags
     flags.storybook !== undefined && '--storybook',
     flags.noStorybook === true && '--no-storybook',
     flags.noViewportSwitcher === true && '--no-viewport-switcher',
+    (flags.watchPackages?.length ?? 0) > 0 && '--watch-package',
   ].filter(Boolean)
   if (given.length > 0) {
     throw new Error(
@@ -147,6 +155,7 @@ export async function run(argv: string[], cwd: string = process.cwd()): Promise<
     options: {
       dir: { type: 'string' },
       css: { type: 'string', multiple: true },
+      'watch-package': { type: 'string', multiple: true },
       storybook: { type: 'string' },
       'no-storybook': { type: 'boolean' },
       'no-viewport-switcher': { type: 'boolean' },
@@ -199,6 +208,7 @@ export async function run(argv: string[], cwd: string = process.cwd()): Promise<
     storybook: values.storybook,
     noStorybook: values['no-storybook'],
     noViewportSwitcher: values['no-viewport-switcher'],
+    watchPackages: values['watch-package'],
   }
   const configFile = findConfigFile(cwd, values.config)
   const config = viewerConfig(cwd, configFile, flags)

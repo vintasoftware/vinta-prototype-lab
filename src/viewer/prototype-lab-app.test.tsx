@@ -534,6 +534,26 @@ describe('PrototypeLabApp', () => {
     expect(screen.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument()
   })
 
+  it('opens the side panels as they were left, so a reload keeps them', async () => {
+    const first = await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} />)
+    await userEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide the screens panel' }))
+    first.unmount()
+
+    render(<PrototypeLabApp prototypes={prototypes} />)
+
+    expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows the Doc tab when the remembered tab is one the project no longer has', () => {
+    localStorage.setItem('prototype-lab.panels', JSON.stringify({ screens: true, doc: true, tab: 'removed-tab' }))
+
+    render(<PrototypeLabApp prototypes={prototypes} />)
+
+    expect(screen.getByRole('tab', { name: 'Doc' })).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('opens with the doc panel shut and the comments hidden', () => {
     render(<PrototypeLabApp prototypes={prototypes} />)
 
