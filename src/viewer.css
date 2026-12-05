@@ -7,6 +7,11 @@
 @import './theme.css';
 @import './player/player.css';
 
+/* The chrome's own dark mode. `theme.css` keys `dark:` off a `dark` class, which is the project's
+   to use in its screens; here it is keyed off the viewer's attribute instead, and stops at a screen,
+   so a class this file shares with a screen (`dark:…` on a vendored component) never turns on in it. */
+@custom-variant dark (&:is([data-lab-theme="dark"] *):not(:is([data-lab-screen], [data-lab-screen] *)));
+
 @source "./**/*.{ts,tsx}";
 
 @layer components {
@@ -25,6 +30,62 @@
   .prototype-hotspot[data-visible='true'] {
     @apply bg-cyan-400/25 ring-2 ring-cyan-500;
   }
+}
+
+/* The dark tokens sit on the viewer's root, not on the page, so the root takes the two things the
+   page's `body` would have given it. A screen's root sets both back, with the tokens. */
+[data-lab-theme='dark'] {
+  color: var(--foreground);
+  color-scheme: dark;
+}
+
+/* `text-primary`, `border-primary` and the status colours name the design system's filled
+   backgrounds, which are too deep to read as text or as a line on a dark surface. In the dark chrome
+   they take the tokens the design system keeps for text and borders. Never inside a screen. */
+[data-lab-theme='dark'] :not(:is([data-lab-screen], [data-lab-screen] *)) {
+  &.text-primary,
+  &.text-info {
+    color: var(--text-primary-default);
+  }
+  &.hover\:text-primary-hover:hover {
+    color: var(--indigo-200);
+  }
+  &.text-secondary {
+    color: var(--text-secondary-default);
+  }
+  &.text-success {
+    color: var(--text-success-default);
+  }
+  &.text-warning {
+    color: var(--text-warning-default);
+  }
+  &.text-destructive,
+  &.hover\:text-destructive:hover {
+    color: var(--text-error-default);
+  }
+  &.border-primary {
+    border-color: var(--border-primary-default);
+  }
+  &.border-warning {
+    border-color: var(--border-warning-default);
+  }
+  &.border-destructive {
+    border-color: var(--border-error-default);
+  }
+  &.outline-primary {
+    outline-color: var(--border-primary-default);
+  }
+  &.outline-success {
+    outline-color: var(--border-success-default);
+  }
+  &.stroke-primary {
+    stroke: var(--border-primary-default);
+  }
+}
+
+/* What shows past the viewer's edges, when the page is pulled further than it scrolls. */
+body:has([data-lab-theme='dark']) {
+  background-color: var(--neutral-700);
 }
 
 /* A screen on the canvas drawn as a full page: each area that scrolls, and everything between it and

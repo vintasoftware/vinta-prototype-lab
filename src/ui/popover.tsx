@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
+import { useLabTheme } from "../hooks/use-lab-theme"
 import { cn } from "./utils"
 
 function Popover({
@@ -23,8 +24,10 @@ function PopoverContent({
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  // The viewer's own portal host, which carries its theme; the page's body when there is none.
+  const { portal } = useLabTheme()
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={portal}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

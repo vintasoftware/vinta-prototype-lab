@@ -1,6 +1,7 @@
 import { Minimize } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useElementSize } from '../hooks/use-element-size'
+import { useScreenSurface } from '../hooks/use-lab-theme'
 import type { VisibleBox } from '../hooks/use-visible-box'
 import { type FrameSize, fitScale, frameScale } from '../lib/device-frame'
 import { Button, cn } from '../ui'
@@ -50,11 +51,19 @@ export function PresentingStage({ box, size, onExit, children }: PresentingStage
   // An on-screen keyboard covers the stage without changing the zoom, so typing never shrinks the screen.
   const keyboardInset = Math.max(0, window.innerHeight - box.height)
   const scale = size === undefined ? 1 : frameScale('fit', fitScale(stageSize, size, keyboardInset))
+  // The screen keeps the project's tokens; the stage around a framed one is the viewer's.
+  const surface = useScreenSurface(
+    size === undefined
+      ? undefined
+      : { width: size.width, height: size.height, ...(scale === 1 ? {} : { transform: `scale(${scale})` }) }
+  )
 
   return (
     <div className='fixed inset-x-0 bg-background' style={{ top: box.top, height: box.height }}>
       {size === undefined ? (
-        <div className='relative size-full overflow-auto overscroll-contain bg-background'>{children}</div>
+        <div {...surface} className='relative size-full overflow-auto overscroll-contain bg-background'>
+          {children}
+        </div>
       ) : (
         // The frame centres itself with auto margins, which, unlike `justify-center`, leave a frame
         // larger than the stage scrollable from its top left corner.
@@ -65,12 +74,8 @@ export function PresentingStage({ box, size, onExit, children }: PresentingStage
             style={{ width: size.width * scale, height: size.height * scale }}
           >
             <div
+              {...surface}
               className='relative origin-top-left overflow-auto overscroll-contain rounded-lg border border-border bg-background shadow-sm'
-              style={{
-                width: size.width,
-                height: size.height,
-                ...(scale === 1 ? {} : { transform: `scale(${scale})` }),
-              }}
             >
               {children}
             </div>

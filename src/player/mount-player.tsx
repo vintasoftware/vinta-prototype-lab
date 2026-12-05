@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { buildPrototypes, type PrototypeSources } from '../lib/discovery'
+import { startLabTheme } from '../lib/lab-theme'
+import { chosenTheme, type ViewerTheme } from '../lib/theme-param'
 import { PlayerApp } from './player-app'
 import { type PlayerText, playerText } from './player-text'
 import { buildTours } from './tours'
@@ -13,6 +15,11 @@ export interface PlayerSources extends PrototypeSources {
 export interface PlayerOptions {
   /** The words on the tours home. */
   text?: PlayerText
+  /**
+   * The look of the player around the screens when the page address has no `?theme=`, as in the
+   * viewer: `light`, `dark` or `system`. Defaults to `light`. The screens are never themed by it.
+   */
+  theme?: ViewerTheme
 }
 
 /**
@@ -30,6 +37,8 @@ export function mountPlayer(
   const { tours, ...prototypeSources } = sources
   // A file that does not load is listed on `#/check`, not thrown, so the other tours still play.
   const built = buildTours(tours)
+
+  startLabTheme(container, chosenTheme(window.location.search, options.theme))
 
   createRoot(container).render(
     <StrictMode>

@@ -1,7 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { buildPrototypes, type PrototypeSources } from '../lib/discovery'
+import { startLabTheme } from '../lib/lab-theme'
 import type { StorybookOptions } from '../lib/storybook-links'
+import { chosenTheme, type ViewerTheme } from '../lib/theme-param'
 import type { CustomPanelTab } from './lab-api'
 import { PrototypeLabApp } from './prototype-lab-app'
 import type { ShareStatus } from './share'
@@ -20,6 +22,12 @@ export interface ViewerOptions {
   share?: ShareStatus
   /** The project's own tabs for the right-hand panel. The plugin passes the ones its `tabs` module exports. */
   tabs?: readonly CustomPanelTab[]
+  /**
+   * The look of the viewer's own chrome when the page address has no `?theme=`: `light`, `dark`, or
+   * `system` to follow the operating system. Defaults to `light`. The prototype screens are never
+   * themed by it: they keep the project's own tokens, and its `dark:` styles stay off.
+   */
+  theme?: ViewerTheme
 }
 
 /**
@@ -34,6 +42,9 @@ export function mountViewer(
   if (container === null) {
     throw new Error('The page is missing the #root element the viewer mounts into.')
   }
+
+  // Before the first render, so a dark viewer never draws light first.
+  startLabTheme(container, chosenTheme(window.location.search, options.theme))
 
   createRoot(container).render(
     <StrictMode>

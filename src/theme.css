@@ -386,8 +386,12 @@
 
 /* =============================================================================
    LAYER 2 — SEMANTIC TOKENS — DARK
+
+   `.dark` is the project's, for its own screens. `[data-lab-theme="dark"]` is the viewer's: it puts
+   the viewer's chrome in dark without a `dark` class, so a project's `dark:` styles stay off.
 ============================================================================= */
-.dark {
+.dark,
+[data-lab-theme="dark"] {
   --text-title: var(--neutral-50);
   --text-default: var(--white);
   --text-placeholder: var(--neutral-300);
@@ -516,7 +520,8 @@
   --gradient-brand: linear-gradient(157.59deg, #407cf3 14.6%, #4411ba 115%);
 }
 
-.dark {
+.dark,
+[data-lab-theme="dark"] {
   --background: var(--background-body);
   --foreground: var(--text-default);
   --card: var(--background-default);

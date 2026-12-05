@@ -30,7 +30,7 @@ export function ViewerToast({ message, onDismiss }: ViewerToastProps) {
       className='pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4'
     >
       {message !== undefined && (
-        <p className='pointer-events-auto rounded-md border border-border bg-foreground px-4 py-2 text-background text-sm shadow-lg'>
+        <p className='pointer-events-auto rounded-md border border-border bg-foreground px-4 py-2 text-background text-sm shadow-lg dark:bg-popover dark:text-popover-foreground'>
           {message}
         </p>
       )}

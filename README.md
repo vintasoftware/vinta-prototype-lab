@@ -116,6 +116,41 @@ project:
 - **Without it**, screens get Tailwind with the package's shadcn/ui theme. The same theme is
   importable on its own: `@import 'tailwindcss'; @import 'vinta-prototype-lab/theme.css';`.
 
+### The viewer's theme
+
+The viewer's own chrome has a light and a dark look. The page address picks one:
+
+```
+http://localhost:6007/?theme=dark#/p/patient-booking/home
+```
+
+| `?theme=` | The chrome                                                          |
+| --------- | ------------------------------------------------------------------- |
+| `light`   | Light. Also what any other value, or no parameter, gives.           |
+| `dark`    | Dark.                                                               |
+| `system`  | Follows the operating system, and changes with it while it is open. |
+
+It is there for an app that opens the viewer from its own pages and has a theme of its own: the
+viewer is on another origin, so the query string is how the preference reaches it. The parameter
+stays in the address as the viewer moves between screens and in and out of presenting, and it goes
+with `?present` and the others: `?theme=dark&present`. The tour player takes the same parameter.
+
+**The prototype screens are never themed by it.** The theme covers the header, the side panels and
+their tabs, custom tabs included, the canvas behind the frames, the toolbars, popovers and toasts.
+A screen is the design under review, so it looks the same whichever theme is around it:
+
+- The dark chrome is switched on by a `data-lab-theme="dark"` attribute on the viewer's root, never
+  by a `dark` class. A project's `dark:` utilities and its `.dark { … }` tokens stay off.
+- Each screen's frame sets the theme's tokens back to the values the project's stylesheet gives
+  them, overrides included, so `bg-background` or `text-primary` in a screen is the project's light
+  value while the same class in the chrome is dark.
+
+A screen that should be reviewed in dark opts in itself, by wrapping its content in an element with
+the project's own `dark` class.
+
+A viewer mounted by hand takes the default as an option, used when the address names no theme:
+`mountViewer(sources, { theme: 'system' })`. `mountPlayer` takes the same option.
+
 ## A prototype is a folder
 
 ```
@@ -679,6 +714,9 @@ read. Images and fonts served by the dev server are embedded in the page.
 - **Presenting.** `p`, the header button, or `?present` in the URL shows only the screen, at the
   size chosen in the viewer, scaled down if the window is smaller. `?present=fill` fills the window
   instead: start the server with `--host` and open that on a phone or tablet. `Esc` exits.
+- **Light, dark or system.** `?theme=dark` in the URL draws the viewer dark, `?theme=system` follows
+  the operating system as it changes, and `?theme=light`, or no parameter, is the light viewer. See
+  [The viewer's theme](#the-viewers-theme).
 - **Keys.** `c` toggles comments, `h` toggles hotspots, `i` toggles inspect mode, `v` toggles the
   canvas, `a` its arrows, `f` opens it with the arrows on, `m` turns measuring on, `[` and `]` close
   the panels either side, `p` starts presenting, `Esc` clears the open note and the picked

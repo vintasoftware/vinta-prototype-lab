@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
+import { useScreenSurface } from '../hooks/use-lab-theme'
 import { FRAME_HEIGHT, VIEWPORT_WIDTH } from '../lib/constants'
 import type { FrameSize } from '../lib/device-frame'
 import type { ScreenViewport } from '../types'
@@ -20,7 +21,10 @@ export interface PrototypeFrameProps {
   className?: string
 }
 
-/** Device shell the screen is drawn in. The overlay sits inside it, above the screen. */
+/**
+ * Device shell the screen is drawn in. The overlay sits inside it, above the screen. It keeps the
+ * project's own tokens when the viewer around it is dark.
+ */
 export function PrototypeFrame({
   viewport,
   children,
@@ -30,11 +34,15 @@ export function PrototypeFrame({
   size,
   className,
 }: PrototypeFrameProps) {
+  const surface = useScreenSurface({
+    width: size?.width ?? VIEWPORT_WIDTH[viewport],
+    height: size?.height ?? FRAME_HEIGHT[viewport],
+  })
   return (
     <div
       ref={frameRef}
       data-viewport={viewport}
-      style={{ width: size?.width ?? VIEWPORT_WIDTH[viewport], height: size?.height ?? FRAME_HEIGHT[viewport] }}
+      {...surface}
       className={cn(
         'relative overflow-auto overscroll-contain rounded-lg border border-border bg-background shadow-sm',
         size === undefined && 'max-w-full',

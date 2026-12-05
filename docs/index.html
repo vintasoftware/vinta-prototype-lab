@@ -587,6 +587,11 @@
         <p>Press <code>p</code>, or open <code>?present</code>, and only the screen is shown, at the size chosen in the viewer and scaled to fit the window, so a desktop can present a phone in a call. <code>?present=fill</code> fills a real phone or tablet instead.</p>
       </div>
       <div class="card reveal">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></div>
+        <h3>Light, dark or system</h3>
+        <p><code>?theme=dark</code> draws the viewer dark and <code>?theme=system</code> follows the operating system, so an app that opens the viewer passes its own theme along. Only the viewer changes: the screens keep the project's tokens, and its <code>dark:</code> styles stay off.</p>
+      </div>
+      <div class="card reveal">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></div>
         <h3>The Dev tab</h3>
         <p>Inspect an element and the Dev tab shows how it is built: component and source line with Open in editor, styles read back to tokens (a stray value is flagged <b>not a token</b>), size, contrast and keyboard reach, a JSX snippet, and Measure (<code>m</code>) to the next element.</p>

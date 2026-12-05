@@ -53,6 +53,7 @@ export {
   type ScreenLinks,
 } from './lib/flow-graph'
 export { parseFrontmatter } from './lib/frontmatter'
+export { LAB_SCREEN_ATTRIBUTE, LAB_THEME_ATTRIBUTE } from './lib/lab-theme'
 export { Markdown, parseBlocks } from './lib/markdown'
 export type { PresentMode } from './lib/present-param'
 export { INTERACTIVE_SELECTOR, probePrototype, probeScreen } from './lib/probe-screen'
@@ -68,6 +69,7 @@ export {
   type StorybookLink,
   type StorybookOptions,
 } from './lib/storybook-links'
+export { THEME_PARAM, themeIn, type ViewerTheme } from './lib/theme-param'
 export {
   ALL_VERSION_VIEW,
   ALL_VERSIONS,

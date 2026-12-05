@@ -372,6 +372,24 @@ describe('PrototypeLabApp', () => {
       expect(window.history.length).toBe(entries)
     })
 
+    it('keeps ?theme= in the address through a click to another screen, presenting and back', async () => {
+      window.history.replaceState(null, '', '/?theme=dark')
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Book a visit' }))
+      expect(screen.getByRole('heading', { name: 'Review your visit' })).toBeInTheDocument()
+      expect(window.location.hash).toBe('#/p/booking/review')
+      expect(window.location.search).toBe('?theme=dark')
+
+      await userEvent.keyboard('p')
+      expect(screen.getByRole('button', { name: 'Stop presenting' })).toBeInTheDocument()
+      expect(window.location.search).toBe('?theme=dark&present')
+
+      await userEvent.keyboard('{Escape}')
+      expect(window.location.search).toBe('?theme=dark')
+      expect(window.location.hash).toBe('#/p/booking/review')
+    })
+
     it("leaves the viewer's other keys alone while presenting", async () => {
       render(<PrototypeLabApp prototypes={prototypes} />)
 

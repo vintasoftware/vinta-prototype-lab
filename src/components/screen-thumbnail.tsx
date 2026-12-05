@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import { useScreenSurface } from '../hooks/use-lab-theme'
 import { FRAME_HEIGHT, THUMBNAIL_SCALE, VIEWPORT_WIDTH } from '../lib/constants'
 import type { FrameSize } from '../lib/device-frame'
 import { thumbnailSize } from '../lib/flow-drawing'
@@ -52,12 +53,13 @@ export function ScreenThumbnail({
     size === undefined && scaleOverride === undefined
       ? thumbnailSize(frame)
       : { width: Math.round(inner.width * scale), height: Math.round(inner.height * scale) }
+  const surface = useScreenSurface({ width: outer.width, height: outer.height })
 
   return (
     <div
       inert={!live}
       aria-hidden={live ? undefined : 'true'}
-      style={{ width: outer.width, height: outer.height }}
+      {...surface}
       className={cn(
         'overflow-hidden bg-background',
         // An inert screen is a picture: its animations would only keep the browser compositing every

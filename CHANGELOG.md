@@ -3,6 +3,26 @@
 All notable changes to this package are recorded here. Versions follow
 [semver](https://semver.org/); each one is released from a `v`-prefixed tag such as `v0.1.0`.
 
+## [Unreleased]
+
+### Added
+
+- **A theme for the viewer**: `?theme=light`, `?theme=dark` or `?theme=system` in the page address
+  draws the viewer's chrome light, dark, or as the operating system has it, following the system as
+  it changes. An app that opens the viewer from its own pages passes its theme this way. The
+  parameter stays in the address through navigation and presenting, and the tour player takes it
+  too. `mountViewer` and `mountPlayer` take a `theme` option as the default when the address names
+  none; without either, the viewer is light, as before.
+- The prototype screens are never themed by it. The dark chrome hangs on a `data-lab-theme`
+  attribute of the viewer's root, not on a `dark` class, so a project's `dark:` styles stay off, and
+  each screen's frame sets the theme's tokens back to the project's own values.
+
+### Changed
+
+- `theme.css` declares its dark tokens under `[data-lab-theme="dark"]` as well as `.dark`. A project
+  importing it gets the same `.dark` as before.
+- The viewer's toast is a dark surface under the dark theme, rather than the inverse of the page.
+
 ## [0.6.1] - 2026-12-01
 
 ### Added
