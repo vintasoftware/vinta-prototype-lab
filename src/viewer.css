@@ -39,6 +39,94 @@
   color-scheme: dark;
 }
 
+/* The chrome's dark palette: vinta-ai-workflows' design system (Maestro), with its slate neutrals
+   and Vinta blue at hue 264, so the viewer opened from Maestro looks like part of it. Only names
+   `theme.css` already gives a dark value are set here: a screen's root sets each of those back to
+   the project's own, so none of this reaches a screen. A project's own `.dark` is untouched.
+
+   `:root` raises it over `theme.css`'s own `[data-lab-theme="dark"]` block, which a project
+   stylesheet that imports `theme.css` again would otherwise put back, being loaded later. */
+:root [data-lab-theme='dark'] {
+  /* Surfaces: slate-950 page, slate-900 cards and popovers, slate-800 for quiet fills. */
+  --background-body: oklch(0.151 0.02 268);
+  --background: oklch(0.151 0.02 268);
+  --background-default: oklch(0.213 0.022 267);
+  --background-default-hover: oklch(0.279 0.022 266);
+  --card: oklch(0.213 0.022 267);
+  --popover: oklch(0.213 0.022 267);
+  --sidebar: oklch(0.151 0.02 268);
+  --muted: oklch(0.279 0.022 266);
+  --accent: oklch(0.3 0.08 265);
+  --accent-foreground: oklch(0.895 0.06 264);
+  --background-disabled-default: oklch(0.213 0.022 267);
+  --background-disabled-input: oklch(0.213 0.022 267);
+
+  /* Text. */
+  --text-title: oklch(0.985 0.002 264);
+  --text-default: oklch(0.985 0.002 264);
+  --foreground: oklch(0.985 0.002 264);
+  --card-foreground: oklch(0.985 0.002 264);
+  --popover-foreground: oklch(0.985 0.002 264);
+  --muted-foreground: oklch(0.71 0.018 264);
+  --text-placeholder: oklch(0.566 0.021 264);
+  --text-disabled-default: oklch(0.456 0.022 264);
+  --text-gray-default: oklch(0.872 0.011 264);
+  --text-link: oklch(0.82 0.105 264);
+
+  /* Lines: white at low alpha, as Maestro draws them, so they read on every slate step. */
+  --border: oklch(1 0 0 / 0.1);
+  --border-default: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.14);
+  --border-input: oklch(1 0 0 / 0.14);
+  --border-gray-default: oklch(0.566 0.021 264);
+  --border-disabled-default: oklch(0.376 0.022 265);
+
+  /* Vinta blue for the primary, with dark type on it. */
+  --primary: oklch(0.62 0.225 264);
+  --primary-foreground: oklch(0.16 0.02 267);
+  --background-primary-filled: oklch(0.62 0.225 264);
+  --background-primary-filled-hover: oklch(0.715 0.17 264);
+  --background-primary-light: oklch(0.3 0.08 265);
+  --background-primary-light-hover: oklch(0.345 0.1 265);
+  --text-primary-default: oklch(0.82 0.105 264);
+  --border-primary-default: oklch(0.715 0.17 264);
+  --ring: oklch(0.62 0.225 264);
+  --sidebar-ring: oklch(0.62 0.225 264);
+  --secondary: oklch(0.279 0.022 266);
+  --secondary-foreground: oklch(0.968 0.004 264);
+  --background-secondary-filled: oklch(0.279 0.022 266);
+  --background-secondary-filled-hover: oklch(0.376 0.022 265);
+  --background-secondary-light: oklch(0.3 0.08 265);
+  --background-secondary-light-hover: oklch(0.345 0.1 265);
+  --text-secondary-default: oklch(0.895 0.06 264);
+  --border-secondary-default: oklch(0.715 0.17 264);
+  --background-gray-light: oklch(0.279 0.022 266);
+  --background-gray-light-hover: oklch(0.376 0.022 265);
+
+  /* The tones: a deep tint to sit on, and the 300 shade for text and lines. */
+  --background-success-light: oklch(0.27 0.045 152);
+  --background-success-light-hover: oklch(0.31 0.055 152);
+  --text-success-default: oklch(0.83 0.13 150);
+  --border-success-default: oklch(0.83 0.13 150);
+  --background-warning-light: oklch(0.29 0.05 70);
+  --background-warning-light-hover: oklch(0.33 0.06 70);
+  --text-warning-default: oklch(0.86 0.14 80);
+  --border-warning-default: oklch(0.86 0.14 80);
+  --background-error-light: oklch(0.27 0.06 27);
+  --background-error-light-hover: oklch(0.31 0.07 27);
+  --text-error-default: oklch(0.8 0.12 25);
+  --text-error-disabled: oklch(0.8 0.12 25);
+  --border-error-default: oklch(0.8 0.12 25);
+  --destructive: oklch(0.637 0.225 25);
+  --destructive-foreground: oklch(0.16 0.02 267);
+
+  --chart-1: oklch(0.62 0.225 264);
+  --chart-2: oklch(0.83 0.13 150);
+  --chart-3: oklch(0.86 0.14 80);
+  --chart-4: oklch(0.82 0.105 264);
+  --chart-5: oklch(0.71 0.018 264);
+}
+
 /* `text-primary`, `border-primary` and the status colours name the design system's filled
    backgrounds, which are too deep to read as text or as a line on a dark surface. In the dark chrome
    they take the tokens the design system keeps for text and borders. Never inside a screen. */
@@ -48,7 +136,7 @@
     color: var(--text-primary-default);
   }
   &.hover\:text-primary-hover:hover {
-    color: var(--indigo-200);
+    color: oklch(0.895 0.06 264);
   }
   &.text-secondary {
     color: var(--text-secondary-default);
@@ -85,7 +173,7 @@
 
 /* What shows past the viewer's edges, when the page is pulled further than it scrolls. */
 body:has([data-lab-theme='dark']) {
-  background-color: var(--neutral-700);
+  background-color: oklch(0.151 0.02 268);
 }
 
 /* A screen on the canvas drawn as a full page: each area that scrolls, and everything between it and

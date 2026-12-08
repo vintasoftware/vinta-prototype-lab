@@ -75,16 +75,16 @@
   color: var(--vinta-ink);
 }
 
-/* The same page under the dark theme (`?theme=dark`): Vinta's blue lifted to read on near-black. */
+/* The same page under the dark theme (`?theme=dark`), on Maestro's slate and Vinta blue ramps. */
 [data-lab-theme='dark'] .vinta-home {
-  --vinta-blue: #4d8dff;
-  --vinta-blue-dark: #74a6ff;
-  --vinta-ink: #f2f4f8;
-  --vinta-muted: #9aa3b2;
-  --vinta-line: #232936;
-  --vinta-soft: #131720;
-  --vinta-page: #0b0d12;
-  --vinta-glow: rgb(77 141 255 / 0.45);
+  --vinta-blue: oklch(0.715 0.17 264);
+  --vinta-blue-dark: oklch(0.82 0.105 264);
+  --vinta-ink: oklch(0.985 0.002 264);
+  --vinta-muted: oklch(0.71 0.018 264);
+  --vinta-line: oklch(1 0 0 / 0.1);
+  --vinta-soft: oklch(0.213 0.022 267);
+  --vinta-page: oklch(0.151 0.02 268);
+  --vinta-glow: oklch(0.62 0.225 264 / 0.45);
 }
 
 .vinta-home .vinta-muted {

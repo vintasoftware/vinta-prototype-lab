@@ -3,6 +3,16 @@
 All notable changes to this package are recorded here. Versions follow
 [semver](https://semver.org/); each one is released from a `v`-prefixed tag such as `v0.1.0`.
 
+## [Unreleased]
+
+### Changed
+
+- **The dark viewer is Maestro's blue-slate**: under `?theme=dark` the chrome and the tour player
+  take the dark palette of vinta-ai-workflows' design system, slate neutrals and Vinta blue at hue
+  264, instead of the grey neutrals and indigo of `theme.css`. The palette holds when a project
+  stylesheet imports `theme.css` again after the viewer's. Screens and a project's own `.dark` are
+  unchanged.
+
 ## [0.6.2] - 2026-12-04
 
 ### Added
