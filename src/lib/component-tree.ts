@@ -148,6 +148,26 @@ export function buildComponentTree(frame: Element): ComponentTree {
   return tree
 }
 
+/** Whether two reads hold the same rows, each on the same element. */
+export function sameComponentTree(a: ComponentTree, b: ComponentTree): boolean {
+  if (a.nodeByPath.size !== b.nodeByPath.size) {
+    return false
+  }
+  for (const [path, node] of b.nodeByPath) {
+    const other = a.nodeByPath.get(path)
+    if (
+      other === undefined ||
+      other.kind !== node.kind ||
+      other.label !== node.label ||
+      other.anchorId !== node.anchorId ||
+      a.elementByPath.get(path) !== b.elementByPath.get(path)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 /**
  * The row that stands for an element, or for the closest thing above it that has one. Clicking the
  * text inside a button selects the button, which is the row a person meant to point at.

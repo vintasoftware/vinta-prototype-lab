@@ -3,6 +3,14 @@
 All notable changes to this package are recorded here. Versions follow
 [semver](https://semver.org/); each one is released from a `v`-prefixed tag such as `v0.1.0`.
 
+## [Unreleased]
+
+### Fixed
+
+- A screen with a chart no longer renders on every frame. The component tree now keeps its last
+  read when the rows and their elements stay the same, so a chart's redraw does not render the
+  screen again. Before, the tab used a full CPU core, and its memory grew by about 20 MB a second.
+
 ## [0.6.3] - 2026-12-08
 
 ### Changed
