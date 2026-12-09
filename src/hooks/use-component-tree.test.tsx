@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { render, renderHook, waitFor } from '@testing-library/react'
+import { useLayoutEffect, useRef } from 'react'
 import { describe, expect, it } from 'vitest'
 import { OVERLAY_ATTRIBUTE } from '../lib/component-tree'
 import { useComponentTree } from './use-component-tree'
@@ -41,6 +42,54 @@ describe('useComponentTree', () => {
     await settle()
 
     expect(result.current).toBe(first)
+    element.remove()
+  })
+
+  it('stops rendering the screen when a render redraws only elements that are not rows, as a chart does', async () => {
+    let renders = 0
+    function Chart() {
+      const drawing = useRef<HTMLDivElement>(null)
+      useLayoutEffect(() => {
+        if (drawing.current) {
+          drawing.current.innerHTML = '<svg><g></g></svg>'
+        }
+      })
+      return <div ref={drawing} />
+    }
+    function Stage() {
+      renders++
+      const stage = useRef<HTMLDivElement>(null)
+      useComponentTree(stage, 'home')
+      return (
+        <div ref={stage}>
+          <button data-slot='button' type='button'>
+            Book
+          </button>
+          <Chart />
+        </div>
+      )
+    }
+
+    const { unmount } = render(<Stage />)
+    await settle()
+    const settled = renders
+    await settle()
+
+    expect(renders).toBe(settled)
+    unmount()
+  })
+
+  it("reads the tree again when a row's element is replaced, so outlines measure the element on screen", async () => {
+    const element = frame()
+    const ref = { current: element }
+    const { result } = renderHook(() => useComponentTree(ref, 'home'))
+    await settle()
+    const first = result.current
+
+    element.innerHTML = '<button data-slot="button">Book</button>'
+
+    await waitFor(() => expect(result.current).not.toBe(first))
+    expect(result.current.elementByPath.get('0')).toBe(element.firstElementChild)
     element.remove()
   })
 })

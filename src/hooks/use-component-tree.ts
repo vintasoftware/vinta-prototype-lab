@@ -5,6 +5,7 @@ import {
   EMPTY_COMPONENT_TREE,
   OVERLAY_ATTRIBUTE,
   SLOT_ATTRIBUTE,
+  sameComponentTree,
 } from '../lib/component-tree'
 import { ANCHOR_ATTRIBUTE } from '../lib/source-ref'
 
@@ -35,7 +36,8 @@ export function useComponentTree(frameRef: RefObject<HTMLElement | null>, revisi
 
   const read = useCallback(() => {
     const frame = frameRef.current
-    setTree(frame === null ? EMPTY_COMPONENT_TREE : buildComponentTree(frame))
+    const next = frame === null ? EMPTY_COMPONENT_TREE : buildComponentTree(frame)
+    setTree(previous => (sameComponentTree(previous, next) ? previous : next))
   }, [frameRef])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `revision` changes when the screen on stage does, and the effect has to measure again then.
