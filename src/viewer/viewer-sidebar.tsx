@@ -1,4 +1,6 @@
+import { useIsMobile } from '../hooks/use-is-mobile'
 import type { Prototype, PrototypeVersion } from '../types'
+import { cn } from '../ui'
 import { ComponentsSection, type ComponentsSectionProps } from './components-section'
 import { ScreenList } from './screen-list'
 
@@ -15,7 +17,10 @@ export interface ViewerSidebarProps {
   components: ComponentsSectionProps
 }
 
-/** The left rail: the prototype's screens, and the components of the screen on stage. */
+/**
+ * The left rail: the prototype's screens, and the components of the screen on stage. On a phone it
+ * is as wide as the viewer it covers.
+ */
 export function ViewerSidebar({
   prototype,
   screenId,
@@ -26,8 +31,10 @@ export function ViewerSidebar({
   chipVersions,
   components,
 }: ViewerSidebarProps) {
+  const mobile = useIsMobile()
+
   return (
-    <div className='flex w-64 shrink-0 flex-col border-border border-r bg-card'>
+    <div className={cn('flex shrink-0 flex-col bg-card', mobile ? 'w-full' : 'w-64 border-border border-r')}>
       <div className='max-h-[45%] shrink-0 overflow-y-auto'>
         <ScreenList
           prototype={prototype}

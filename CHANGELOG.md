@@ -18,6 +18,20 @@ All notable changes to this package are recorded here. Versions follow
 
 ### Added
 
+- **The viewer works on a phone.** In a window narrower than 768 px the header is two rows of icons
+  that fit a 320 px screen: the logo in the middle, between the two panel buttons, then Back
+  and Restart on the left and Custom size, View, Inspect, Tours and Share on the right. The
+  prototype and version pickers sit over the stage as links. A wide window is unchanged.
+- **A screen opens at the phone size on a phone**, whatever viewport it declares, in the frame and
+  on the canvas, and the Mobile, Tablet and Desktop switcher is left out there. Custom size still
+  sets any other size.
+- **Side panels cover the viewer on a phone**, one at a time, under a bar with a title and a close
+  button. Both start shut, so the screen is what shows first, and picking a screen in the list shuts
+  the panel. Turning on Comments or Inspect turns the right-hand panel to its tab without opening it
+  over the screen. A phone's panels are kept apart from the ones a wide window remembers.
+- **The header's menus are bottom sheets on a phone**: View, Custom size, Share and the prototype
+  and version pickers. Rows and fields are sized for a finger, View says what hotspots are under the
+  switch, and a sheet sits on top of the on-screen keyboard rather than under it.
 - **Embed mode**: `?embed` in the address hides the viewer's logo and name, so an app that shows the
   viewer in an iframe can make it look like part of itself. It goes with `?theme=` and the others.
   The tour player hides its logo under it too, and the **Tours** link passes `?embed` and `?theme=` on.

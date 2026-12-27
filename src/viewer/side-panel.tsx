@@ -1,6 +1,7 @@
 import { AlertTriangle, MessageSquarePlus, Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { NumberedAnnotation } from '../components/annotation-overlay'
+import { useIsMobile } from '../hooks/use-is-mobile'
 import { ANNOTATION_KIND } from '../lib/annotation-kind'
 import { Markdown } from '../lib/markdown'
 import { chipFor } from '../lib/version'
@@ -104,9 +105,11 @@ export function SidePanel({
   // A new comment has nothing to point at once its component is let go of; its text is in the list.
   const formOpen = composing !== undefined && (composing !== 'new' || target !== undefined)
   const unsavedCount = pending.length + (formOpen && unsavedDraft !== undefined ? 1 : 0)
+  // On a phone the panel is as wide as the viewer it covers.
+  const mobile = useIsMobile()
 
   return (
-    <aside className='flex w-96 shrink-0 flex-col border-border border-l bg-card'>
+    <aside className={cn('flex shrink-0 flex-col bg-card', mobile ? 'w-full' : 'w-96 border-border border-l')}>
       <Tabs
         {...(tab === undefined ? { defaultValue: 'doc' } : { value: tab })}
         onValueChange={value => onTabChange?.(value as PanelTab)}

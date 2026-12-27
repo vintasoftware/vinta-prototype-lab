@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { usePhoneWindow } from '../../test/phone-window'
 import { buildPrototypes } from '../lib/discovery'
 import { ViewerHeader, type ViewerHeaderProps } from './viewer-header'
 
@@ -9,6 +10,8 @@ const prototypes = buildPrototypes({
   annotations: {},
   screens: { '../../prototypes/booking/screens/10-home.tsx': { default: () => null } },
 })
+
+const versions = [{ id: 'v1', label: 'V1: First cut', short: 'V1' }]
 
 function renderHeader(props: Partial<ViewerHeaderProps> = {}) {
   render(
@@ -82,5 +85,100 @@ describe('ViewerHeader', () => {
     await userEvent.click(screen.getByRole('button', { name: 'View' }))
 
     expect(screen.queryByRole('button', { name: 'Full-screen' })).not.toBeInTheDocument()
+  })
+
+  describe('on a phone', () => {
+    it('shows Custom size, View and Inspect as icons that keep their names', () => {
+      usePhoneWindow()
+      renderHeader()
+
+      for (const name of ['Custom size', 'View', 'Inspect']) {
+        expect(screen.getByRole('button', { name })).toHaveTextContent('')
+      }
+    })
+
+    it('leaves out the Mobile, Tablet and Desktop switcher: Custom size sets the size there', () => {
+      usePhoneWindow()
+      renderHeader({ viewport: 'mobile', onViewportChange: vi.fn() })
+
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Custom size' })).toBeInTheDocument()
+    })
+
+    it('opens Custom size as a sheet', async () => {
+      usePhoneWindow()
+      renderHeader()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Custom size' }))
+
+      expect(screen.getByRole('dialog', { name: 'Custom size' })).toHaveClass('prototype-lab-sheet')
+      expect(screen.getByRole('combobox', { name: 'Device' })).toBeInTheDocument()
+    })
+
+    it('keeps every control of the wide header', () => {
+      usePhoneWindow()
+      renderHeader({ playerHref: 'acme.html' })
+
+      for (const name of ['Hide the screens panel', 'Hide the doc panel', 'Back', 'Restart']) {
+        expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      }
+      expect(screen.getByRole('combobox', { name: 'Prototype' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Tours' })).toHaveAttribute('href', 'acme.html')
+    })
+
+    it('has the logo in the bar, and the pickers under it as links', () => {
+      usePhoneWindow()
+      renderHeader({ versions })
+
+      const bar = screen.getByRole('banner')
+      expect(within(bar).getByRole('img', { name: 'Vinta' })).toBeInTheDocument()
+      expect(within(bar).queryByRole('combobox')).not.toBeInTheDocument()
+
+      const pickers = within(screen.getByRole('navigation', { name: 'Prototype and version' }))
+      expect(pickers.getByRole('combobox', { name: 'Prototype' })).toHaveAttribute('data-variant', 'link')
+      expect(pickers.getByRole('combobox', { name: 'Prototype' })).toHaveTextContent('Booking')
+      // With no box to say what it picks, All says so itself.
+      expect(pickers.getByRole('combobox', { name: 'Version' })).toHaveTextContent('All versions')
+    })
+
+    it('names the picked version in its link', () => {
+      usePhoneWindow()
+      renderHeader({ versions, version: 'v1' })
+
+      expect(screen.getByRole('combobox', { name: 'Version' })).toHaveTextContent('V1: First cut')
+    })
+
+    it('leaves the version link out of a prototype with no versions', () => {
+      usePhoneWindow()
+      renderHeader()
+
+      expect(screen.queryByRole('combobox', { name: 'Version' })).not.toBeInTheDocument()
+    })
+
+    it('opens the prototype list as a sheet from its link', async () => {
+      usePhoneWindow()
+      renderHeader()
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Prototype' }))
+
+      expect(screen.getByRole('dialog', { name: 'Prototype' })).toHaveClass('prototype-lab-sheet')
+      expect(screen.getByRole('option', { name: /Booking/ })).toBeInTheDocument()
+    })
+
+    it('leaves the logo out when embedded', () => {
+      usePhoneWindow()
+      renderHeader({ embedded: true })
+
+      expect(screen.queryByRole('img', { name: 'Vinta' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('keeps the pickers in the bar, as boxed buttons, in a wide window', () => {
+    renderHeader({ versions })
+
+    const bar = within(screen.getByRole('banner'))
+    expect(bar.getByRole('combobox', { name: 'Prototype' })).toHaveAttribute('data-variant', 'outline')
+    expect(bar.getByRole('combobox', { name: 'Version' })).toHaveTextContent(/^All$/)
+    expect(screen.queryByRole('navigation', { name: 'Prototype and version' })).not.toBeInTheDocument()
   })
 })

@@ -300,9 +300,64 @@ body:has([data-lab-theme='dark']) {
   }
 }
 
+/* On a phone the header's menus are sheets: each rises from the bottom edge over a dimmed viewer,
+   and drops back as it closes. Radix keeps a closing one drawn until its animation ends. */
+.prototype-lab-sheet[data-state='open'] {
+  animation: prototype-lab-sheet-in 200ms ease-out;
+}
+
+.prototype-lab-sheet[data-state='closed'] {
+  animation: prototype-lab-sheet-out 150ms ease-in;
+}
+
+.prototype-lab-sheet-overlay[data-state='open'] {
+  animation: prototype-lab-fade-in 200ms ease-out;
+}
+
+/* A closing sheet's dimming is still drawn while it fades; a tap meant for what is under it goes
+   through. Important, over the inline style Radix sets on an overlay. */
+.prototype-lab-sheet-overlay[data-state='closed'] {
+  animation: prototype-lab-fade-out 150ms ease-in;
+  pointer-events: none !important;
+}
+
+@keyframes prototype-lab-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes prototype-lab-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes prototype-lab-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes prototype-lab-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .prototype-lab-popover[data-state] {
+  .prototype-lab-popover[data-state],
+  .prototype-lab-sheet[data-state],
+  .prototype-lab-sheet-overlay[data-state] {
     animation: none;
+  }
+}
+
+/* A phone's browser zooms the page into a field whose text is under 16px, and leaves it zoomed. The
+   chrome's own fields are 16px wherever a finger is the pointer. Never inside a screen. */
+@media (pointer: coarse) {
+  [data-lab-theme] :is(input, textarea, select):not(:is([data-lab-screen], [data-lab-screen] *)) {
+    font-size: 16px;
   }
 }
 

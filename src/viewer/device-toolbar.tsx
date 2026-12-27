@@ -1,5 +1,6 @@
 import { RotateCw, Scaling } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { useIsMobile } from '../hooks/use-is-mobile'
 import { DEVICE_PRESETS, type DevicePreset } from '../lib/constants'
 import {
   clampFrameSide,
@@ -10,15 +11,8 @@ import {
   rotatedFrame,
   ZOOM_LEVELS,
 } from '../lib/device-frame'
-import {
-  Button,
-  NativeSelect,
-  NativeSelectOptGroup,
-  NativeSelectOption,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '../ui'
+import { Button, cn, NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '../ui'
+import { Flyout, FlyoutContent, FlyoutTrigger, useInSheet } from './flyout'
 
 export interface DeviceToolbarProps {
   /** The size chosen here, or `undefined` for the viewport's own size. */
@@ -37,29 +31,37 @@ const GROUPS: readonly DevicePreset['group'][] = ['Phones', 'Tablets', 'Desktops
 const DEFAULT_OPTION = 'default'
 const RESPONSIVE_OPTION = 'responsive'
 
-/** The selects sit at the height of the header's small buttons. */
+/** The selects sit at the height of the header's small buttons, and taller in a phone's sheet. */
 const SELECT_CLASS = '[&_select]:h-8'
+const SHEET_SELECT_CLASS = '[&_select]:h-10'
 
 /**
  * The Custom size button beside the viewport switcher, which opens the device toolbar. It is tinted
  * while a size or a zoom is set in there, so a frame that is not the viewport's own is explained.
+ * On a phone the button is its icon alone, and the toolbar opens as a sheet.
  */
 export function DeviceMenu(props: DeviceToolbarProps) {
   const { frame, defaultName, zoom } = props
   const changed = frame !== undefined || zoom !== 'fit'
   const inUse = [frameName(frame, defaultName), ...(zoom === 'fit' ? [] : [`${Math.round(zoom * 100)}%`])].join(' · ')
+  const mobile = useIsMobile()
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant={changed ? 'light' : 'ghost'} size='sm' title={`Device, size and zoom: ${inUse}`}>
+    <Flyout>
+      <FlyoutTrigger asChild>
+        <Button
+          variant={changed ? 'light' : 'ghost'}
+          size={mobile ? 'icon-sm' : 'sm'}
+          aria-label='Custom size'
+          title={`Device, size and zoom: ${inUse}`}
+        >
           <Scaling />
-          Custom size
+          {!mobile && 'Custom size'}
         </Button>
-      </PopoverTrigger>
-      <PopoverContent
+      </FlyoutTrigger>
+      <FlyoutContent
+        title='Custom size'
         align='end'
-        aria-label='Custom size'
         // A size still being typed applies when its field loses focus, which the field would not do
         // if the popover went away under it.
         onInteractOutside={() => {
@@ -69,8 +71,8 @@ export function DeviceMenu(props: DeviceToolbarProps) {
         }}
       >
         <DeviceToolbar {...props} />
-      </PopoverContent>
-    </Popover>
+      </FlyoutContent>
+    </Flyout>
   )
 }
 
@@ -81,6 +83,7 @@ export function DeviceMenu(props: DeviceToolbarProps) {
 export function DeviceToolbar({ frame, onFrame, defaultSize, defaultName, zoom, onZoom }: DeviceToolbarProps) {
   const size = frame ?? defaultSize
   const selected = frame === undefined ? DEFAULT_OPTION : (frame.deviceId ?? RESPONSIVE_OPTION)
+  const selectClass = `w-full ${useInSheet() ? SHEET_SELECT_CLASS : SELECT_CLASS}`
 
   const chooseDevice = (value: string) => {
     if (value === DEFAULT_OPTION) {
@@ -103,7 +106,7 @@ export function DeviceToolbar({ frame, onFrame, defaultSize, defaultName, zoom, 
         <NativeSelect
           aria-label='Device'
           title={`${defaultName}: ${defaultSize.width} × ${defaultSize.height}`}
-          className={`w-full ${SELECT_CLASS}`}
+          className={selectClass}
           value={selected}
           onChange={event => chooseDevice(event.target.value)}
         >
@@ -141,7 +144,7 @@ export function DeviceToolbar({ frame, onFrame, defaultSize, defaultName, zoom, 
       <Row label='Zoom'>
         <NativeSelect
           aria-label='Zoom'
-          className={`w-full ${SELECT_CLASS}`}
+          className={selectClass}
           value={String(zoom)}
           onChange={event => onZoom(event.target.value === 'fit' ? 'fit' : Number(event.target.value))}
         >
@@ -179,6 +182,8 @@ interface SizeFieldProps {
 function SizeField({ label, value, onCommit }: SizeFieldProps) {
   const [draft, setDraft] = useState(String(value))
   useEffect(() => setDraft(String(value)), [value])
+  // A sheet has the width for fields that share the row, at a height a finger can hit.
+  const inSheet = useInSheet()
 
   const commit = () => {
     const number = Number.parseInt(draft, 10)
@@ -197,7 +202,10 @@ function SizeField({ label, value, onCommit }: SizeFieldProps) {
     <input
       aria-label={label}
       inputMode='numeric'
-      className='h-8 w-16 rounded-md border border-input bg-card px-2 text-center text-sm tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+      className={cn(
+        'rounded-md border border-input bg-card px-2 text-center text-sm tabular-nums outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+        inSheet ? 'h-10 min-w-0 flex-1' : 'h-8 w-16'
+      )}
       value={draft}
       onChange={event => setDraft(event.target.value.replace(/[^0-9]/g, ''))}
       onBlur={commit}

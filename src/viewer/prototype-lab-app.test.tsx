@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePhoneWindow } from '../../test/phone-window'
 import { anchor } from '../components/anchor'
 import { ScreenLink } from '../components/screen-link'
 import { type AnnotationEdit, applyAnnotationEdit } from '../lib/annotation-edit'
@@ -1547,6 +1548,129 @@ describe('PrototypeLabApp', () => {
 
       await userEvent.click(screen.getByRole('tab', { name: /Problems/ }))
       expect(await screen.findByText('Nothing to fix — the prototype loaded cleanly.')).toBeInTheDocument()
+    })
+  })
+
+  describe('on a phone', () => {
+    beforeEach(() => usePhoneWindow())
+
+    const panel = (name: string) => screen.queryByRole('dialog', { name })
+
+    it('opens a screen at the phone size, whatever the screen declares, with no switcher', () => {
+      const { container } = render(<PrototypeLabApp prototypes={prototypes} />)
+
+      const frame = container.querySelector<HTMLElement>('[data-viewport]')
+      expect(frame).toHaveAttribute('data-viewport', 'mobile')
+      expect(frame?.style.width).toBe('390px')
+      expect(screen.getByText(/^390 × 844 · mobile default/)).toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: 'Desktop' })).not.toBeInTheDocument()
+    })
+
+    it('sets another size from Custom size, and names the phone size as the default', async () => {
+      const { container } = render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await openCustomSize()
+      const device = screen.getByRole('combobox', { name: 'Device' })
+      expect(within(device).getByRole('option', { name: 'Mobile default' })).toBeInTheDocument()
+      await userEvent.selectOptions(device, 'iPad Air')
+
+      expect(container.querySelector('[data-viewport]')).toHaveAttribute('data-viewport', 'tablet')
+    })
+
+    it('opens on the screen, with both panels shut whatever a wide window left open', () => {
+      localStorage.setItem('prototype-lab.panels', JSON.stringify({ screens: true, doc: true, tab: 'doc' }))
+
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      expect(screen.getByRole('heading', { name: 'Good morning' })).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: 'Doc' })).not.toBeInTheDocument()
+    })
+
+    it('opens a panel over the whole viewer, and closes it from the panel', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Show the screens panel' }))
+
+      const screens = screen.getByRole('dialog', { name: 'Screens and components' })
+      expect(within(screens).getByRole('navigation', { name: 'Screens' })).toBeInTheDocument()
+      // The header and the screen are under it, out of reach until it shuts.
+      expect(screen.getByRole('banner', { hidden: true })).toHaveAttribute('inert')
+      expect(screen.getByRole('main', { hidden: true })).toHaveAttribute('inert')
+
+      await userEvent.click(within(screens).getByRole('button', { name: 'Close' }))
+
+      expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
+      expect(screen.getByRole('banner')).not.toHaveAttribute('inert')
+    })
+
+    it('shows one panel at a time', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await userEvent.keyboard('[[')
+      expect(panel('Screens and components')).toBeInTheDocument()
+
+      await userEvent.keyboard(']')
+      expect(screen.getByRole('dialog', { name: 'Docs and comments' })).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
+
+      await userEvent.keyboard('[[')
+      expect(screen.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument()
+      expect(screen.queryByRole('tab', { name: 'Doc' })).not.toBeInTheDocument()
+    })
+
+    it('shuts the screens panel as a screen is picked in it, so the screen shows', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Show the screens panel' }))
+
+      await userEvent.click(
+        within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('button', { name: /Review/ })
+      )
+
+      expect(screen.getByRole('heading', { name: 'Review your visit' })).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Screens' })).not.toBeInTheDocument()
+    })
+
+    it('leaves the wide window’s remembered panels alone', async () => {
+      localStorage.setItem('prototype-lab.panels', JSON.stringify({ screens: true, doc: true, tab: 'doc' }))
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await userEvent.keyboard(']')
+      await userEvent.keyboard(']')
+
+      expect(JSON.parse(localStorage.getItem('prototype-lab.panels') ?? '{}')).toMatchObject({
+        screens: true,
+        doc: true,
+      })
+    })
+
+    it('shows the comments without covering their pins with the list', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await userEvent.keyboard('c')
+
+      expect(screen.queryByRole('tab', { name: /Comments/ })).not.toBeInTheDocument()
+      // The panel is turned to the list, for when it is opened.
+      await userEvent.keyboard(']')
+      expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('turns Inspect on without covering the screen there is an element to pick on', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Inspect' }))
+
+      expect(screen.queryByRole('tab', { name: 'Dev' })).not.toBeInTheDocument()
+      await userEvent.keyboard(']')
+      expect(screen.getByRole('tab', { name: 'Dev' })).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('opens the View menu as a sheet', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      await openView()
+
+      expect(screen.getByRole('dialog', { name: 'View' })).toHaveClass('prototype-lab-sheet')
     })
   })
 
