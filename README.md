@@ -719,6 +719,11 @@ read. Images and fonts served by the dev server are embedded in the page.
 - **Presenting.** `p`, **View > Full-screen**, or `?present` in the URL shows only the screen, at the
   size chosen in the viewer, scaled down if the window is smaller. `?present=fill` fills the window
   instead: start the server with `--host` and open that on a phone or tablet. `Esc` exits.
+- **On a phone.** In a window narrower than 768 px the header is two rows of icons around the logo,
+  and the prototype and version pickers are links over the stage. A screen opens at the phone size
+  whatever viewport it declares, with Custom size in place of the size switcher. A side panel covers
+  the viewer (one at a time, with a close button, and both shut to begin with), and View, Custom
+  size, Share and the pickers open as sheets from the bottom edge.
 - **Light, dark or system.** `?theme=dark` in the URL draws the viewer dark, `?theme=system` follows
   the operating system as it changes, and `?theme=light`, or no parameter, is the light viewer. See
   [The viewer's theme](#the-viewers-theme).

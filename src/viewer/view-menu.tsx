@@ -10,8 +10,10 @@ import {
   SquareDashedMousePointer,
 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
+import { useIsMobile } from '../hooks/use-is-mobile'
 import type { ViewToggle, ViewToggles } from '../hooks/use-view-toggles'
-import { Badge, Button, Popover, PopoverContent, PopoverTrigger } from '../ui'
+import { Badge, Button, cn, Popover, PopoverContent, PopoverTrigger } from '../ui'
+import { Flyout, FlyoutContent, FlyoutTrigger, useInSheet } from './flyout'
 
 export interface ViewMenuProps {
   toggles: ViewToggles
@@ -28,27 +30,41 @@ export interface ViewMenuProps {
  *
  * Canvas and Full-screen replace the stage, so they close it. Comments and Hotspots are drawn over
  * the screen, so it stays open to turn on both, or to turn one off again.
+ *
+ * On a phone the button is the eye alone, and the menu is a sheet: its rows are taller, the keys
+ * are left out, and what hotspots are is written under the switch, where the popover has a button.
  */
 export function ViewMenu({ toggles, onToggle, noteCount, onPresent }: ViewMenuProps) {
   const [open, setOpen] = useState(false)
   // The canvas takes the focus as it opens, for its keys; the menu closing must not take it back.
   const openingCanvas = useRef(false)
   const anyOn = toggles.canvas || toggles.notes || toggles.hotspots
+  const mobile = useIsMobile()
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <Flyout open={open} onOpenChange={setOpen}>
+      <FlyoutTrigger asChild>
         {/* Tinted while something in the menu is on, so that shows with the menu closed. */}
-        <Button variant={anyOn ? 'light' : 'ghost'} size='sm' title='What the viewer shows'>
+        <Button
+          variant={anyOn ? 'light' : 'ghost'}
+          size={mobile ? 'icon-sm' : 'sm'}
+          aria-label='View'
+          title='What the viewer shows'
+        >
           <Eye />
-          View
-          <ChevronDown />
+          {!mobile && (
+            <>
+              View
+              <ChevronDown />
+            </>
+          )}
         </Button>
-      </PopoverTrigger>
-      <PopoverContent
+      </FlyoutTrigger>
+      <FlyoutContent
+        title='View'
         align='end'
-        aria-label='View'
         className='w-60 p-1'
+        sheetClassName='px-2'
         onCloseAutoFocus={event => {
           if (openingCanvas.current) {
             event.preventDefault()
@@ -84,8 +100,13 @@ export function ViewMenu({ toggles, onToggle, noteCount, onPresent }: ViewMenuPr
             pressed={toggles.hotspots}
             onClick={() => onToggle('hotspots')}
           />
-          <HotspotsInfo />
+          {!mobile && <HotspotsInfo />}
         </div>
+        {mobile && (
+          <div className='space-y-1 pr-2 pb-2 pl-9 text-muted-foreground text-xs'>
+            <HotspotsHelp />
+          </div>
+        )}
         {onPresent !== undefined && (
           <ViewItem
             label='Full-screen'
@@ -97,8 +118,8 @@ export function ViewMenu({ toggles, onToggle, noteCount, onPresent }: ViewMenuPr
             }}
           />
         )}
-      </PopoverContent>
-    </Popover>
+      </FlyoutContent>
+    </Flyout>
   )
 }
 
@@ -114,6 +135,9 @@ interface ViewItemProps {
 }
 
 function ViewItem({ label, Icon, shortcut, pressed, onClick, children }: ViewItemProps) {
+  // A sheet is on a phone: the row is tall enough for a finger, and there is no key to name.
+  const inSheet = useInSheet()
+
   return (
     <Button
       variant='ghost'
@@ -121,7 +145,10 @@ function ViewItem({ label, Icon, shortcut, pressed, onClick, children }: ViewIte
       aria-label={label}
       aria-pressed={pressed}
       aria-keyshortcuts={shortcut}
-      className='w-full min-w-0 flex-1 justify-start px-2 font-normal'
+      className={cn(
+        'w-full min-w-0 flex-1 justify-start px-2 font-normal',
+        inSheet && "h-11 gap-3 text-sm [&_svg:not([class*='size-'])]:size-4"
+      )}
       onClick={onClick}
     >
       <Icon className={pressed ? 'text-primary' : 'text-muted-foreground'} />
@@ -129,9 +156,11 @@ function ViewItem({ label, Icon, shortcut, pressed, onClick, children }: ViewIte
       {children}
       <span className='ml-auto flex items-center gap-2'>
         {pressed && <Check className='text-primary' />}
-        <kbd className='rounded border border-border px-1.5 font-mono text-muted-foreground text-xs uppercase'>
-          {shortcut}
-        </kbd>
+        {!inSheet && (
+          <kbd className='rounded border border-border px-1.5 font-mono text-muted-foreground text-xs uppercase'>
+            {shortcut}
+          </kbd>
+        )}
       </span>
     </Button>
   )
@@ -154,15 +183,24 @@ function HotspotsInfo() {
       </PopoverTrigger>
       <PopoverContent align='end' aria-label='What are hotspots?' className='space-y-2 text-sm'>
         <p className='font-semibold'>Hotspots</p>
-        <p>
-          Invisible click areas laid over parts of a screen that are not real controls, such as an image or a chart.
-          Clicking one opens another screen.
-        </p>
-        <p className='text-muted-foreground'>
-          Turn this on to highlight them. They work either way. Ordinary buttons and links are not highlighted, so a
-          screen without hotspots looks the same.
-        </p>
+        <HotspotsHelp />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** What hotspots are, and what the switch does: in the info popover, or under the switch in a sheet. */
+function HotspotsHelp() {
+  return (
+    <>
+      <p>
+        Invisible click areas laid over parts of a screen that are not real controls, such as an image or a chart.
+        Clicking one opens another screen.
+      </p>
+      <p className='text-muted-foreground'>
+        Turn this on to highlight them. They work either way. Ordinary buttons and links are not highlighted, so a
+        screen without hotspots looks the same.
+      </p>
+    </>
   )
 }

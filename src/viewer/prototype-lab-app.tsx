@@ -16,6 +16,7 @@ import { useElementSize } from '../hooks/use-element-size'
 import { useFlowLinks } from '../hooks/use-flow-links'
 import { useInspectMode } from '../hooks/use-inspect-mode'
 import { useInspectRects } from '../hooks/use-inspect-rects'
+import { useIsMobile } from '../hooks/use-is-mobile'
 import { useKeyHeld } from '../hooks/use-key-held'
 import { usePrototypeSession } from '../hooks/use-prototype-session'
 import { useStorybookLinks } from '../hooks/use-storybook-links'
@@ -202,12 +203,17 @@ export function PrototypeLabApp({
   const visibleBox = useVisibleBox()
   const [stageRef, stageSize] = useElementSize<HTMLElement>()
 
+  // On a phone the header is two rows of icons, a panel covers the viewer, and one panel shuts the other.
+  const mobile = useIsMobile()
   // The panels open as they were left, so the reload that follows a changed file keeps them.
   const [rememberedPanels] = useState(readPanelMemory)
-  const { toggles, toggle, setToggle } = useViewToggles({
-    ...(rememberedPanels.screens === undefined ? {} : { screens: rememberedPanels.screens }),
-    ...(rememberedPanels.doc === undefined ? {} : { doc: rememberedPanels.doc }),
-  })
+  const { toggles, toggle, setToggle, widePanels } = useViewToggles(
+    {
+      ...(rememberedPanels.screens === undefined ? {} : { screens: rememberedPanels.screens }),
+      ...(rememberedPanels.doc === undefined ? {} : { doc: rememberedPanels.doc }),
+    },
+    mobile
+  )
   const [selectedNoteId, setSelectedNoteId] = useState<string | undefined>(undefined)
   const [hoveredPath, setHoveredPath] = useState<string | undefined>(undefined)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
@@ -266,23 +272,25 @@ export function PrototypeLabApp({
   // How the canvas opens: `v` centres it on the screen open now; `f`, the old flow map key, fits it all.
   const [canvasOpening, setCanvasOpening] = useState<'fit' | 'selection'>('selection')
   const [panelTab, setPanelTab] = useState<PanelTab>(rememberedPanels.tab ?? 'doc')
+  // What a phone's panels are doing is not remembered: they always start shut.
   useEffect(() => {
-    writePanelMemory({ screens: toggles.screens, doc: toggles.doc, tab: panelTab })
-  }, [toggles.screens, toggles.doc, panelTab])
+    writePanelMemory({ ...widePanels, tab: panelTab })
+  }, [widePanels, panelTab])
   // Turning Inspect on, from any button or key, opens the Dev tab, which is where a picked element
   // is explained; a comment being written keeps its tab. Turning it off closes the panel again when
-  // the Dev tab is what it shows, and leaves any other tab open.
+  // the Dev tab is what it shows, and leaves any other tab open. On a phone the panel would cover
+  // the screen there is an element to pick on, so it shuts instead, turned to the Dev tab for later.
   const wasInspecting = useRef(toggles.inspect)
   useEffect(() => {
     if (toggles.inspect && !wasInspecting.current && composing === undefined) {
-      setToggle('doc', true)
+      setToggle('doc', !mobile)
       setPanelTab('dev')
     }
     if (!toggles.inspect && wasInspecting.current && panelTab === 'dev') {
       setToggle('doc', false)
     }
     wasInspecting.current = toggles.inspect
-  }, [toggles.inspect, composing, panelTab, setToggle])
+  }, [toggles.inspect, composing, panelTab, setToggle, mobile])
 
   const notes: NumberedAnnotation[] = useMemo(() => {
     if (prototype === undefined) {
@@ -638,8 +646,11 @@ export function PrototypeLabApp({
 
   // The frame takes the default viewport's size (the switcher's pick, or the screen's own) until the
   // device toolbar sets one; then the viewport is the one that size's width belongs to.
-  const defaultViewport = viewportOverride ?? screen?.viewport ?? 'desktop'
-  const chosenViewport = deviceFrame === undefined ? viewportOverride : viewportOfWidth(deviceFrame.width)
+  // A phone has no switcher, and stands as though Mobile were picked in it: a desktop screen shrunk
+  // to a phone's width cannot be read. Custom size still sets any other size there.
+  const viewportPick = mobile ? 'mobile' : viewportOverride
+  const defaultViewport = viewportPick ?? screen?.viewport ?? 'desktop'
+  const chosenViewport = deviceFrame === undefined ? viewportPick : viewportOfWidth(deviceFrame.width)
   const viewport = chosenViewport ?? defaultViewport
   const defaultFrameSize = { width: VIEWPORT_WIDTH[defaultViewport], height: FRAME_HEIGHT[defaultViewport] }
   const defaultName = `${VIEWPORT_LABEL[defaultViewport]} default`
@@ -763,9 +774,14 @@ export function PrototypeLabApp({
     pickComponent: session.pickComponent,
     toggle: name => {
       toggle(name)
-      // Showing the comments opens the list of them too. Hiding them leaves the panel as it is.
+      // Showing the comments opens the list of them too. Hiding them leaves the panel as it is. On a
+      // phone the list would cover the pins just shown, so the panel only turns to it.
       if (name === 'notes' && !toggles.notes) {
-        actions.openTab('notes')
+        if (mobile) {
+          setPanelTab('notes')
+        } else {
+          actions.openTab('notes')
+        }
       }
     },
     setToggle,
@@ -904,6 +920,15 @@ export function PrototypeLabApp({
 
   const unsavedDraft = drafts.get(openDraftKey)?.draft
 
+  // On a phone an open panel covers the header and the stage, which are out of reach until it shuts.
+  const covered = mobile && (toggles.screens || toggles.doc)
+  /** Picking a screen in a phone's panel shuts the panel, so the screen picked is what shows. */
+  const closeCoveringPanel = () => {
+    if (mobile) {
+      setToggle('screens', false)
+    }
+  }
+
   /** Goes back to where an unsaved comment was written and opens it, or undefined if that is gone. */
   const continueDraft = (comment: UnsavedComment): (() => void) | undefined => {
     const { slug, screenId, variant, target, noteId } = comment
@@ -1024,20 +1049,36 @@ export function PrototypeLabApp({
           {...(player === undefined ? {} : { playerHref: playerHrefFrom(player, window.location.search) })}
           share={shareButton}
           embedded={embedded}
+          inert={covered}
         />
 
         <div className='flex min-h-0 flex-1'>
-          <SlidePanel open={toggles.screens} side='left' widthClass='w-64' animate={!toggles.canvas}>
+          <SlidePanel
+            open={toggles.screens}
+            side='left'
+            widthClass='w-64'
+            animate={!toggles.canvas}
+            title='Screens and components'
+            onClose={() => setToggle('screens', false)}
+          >
             <ViewerSidebar
               prototype={prototype}
               screenId={state.current.screenId}
               variant={state.current.variant}
               noteCountByScreen={noteCountByScreen}
-              onSelectScreen={screenId =>
+              onSelectScreen={screenId => {
                 // On the canvas, picking a screen in the list picks its frame and stays on the canvas.
-                toggles.canvas ? session.showScreen(screenId, DEFAULT_VARIANT) : navigation.goToScreen(screenId)
-              }
-              onSelectVariant={session.selectVariant}
+                if (toggles.canvas) {
+                  session.showScreen(screenId, DEFAULT_VARIANT)
+                } else {
+                  navigation.goToScreen(screenId)
+                }
+                closeCoveringPanel()
+              }}
+              onSelectVariant={variant => {
+                session.selectVariant(variant)
+                closeCoveringPanel()
+              }}
               {...(chipVersions === undefined ? {} : { chipVersions })}
               components={{
                 tree,
@@ -1064,13 +1105,16 @@ export function PrototypeLabApp({
 
           <main
             ref={stageRef}
+            inert={covered}
             className={cn(
               'flex min-h-0 flex-1',
               // The frame centres itself with auto margins, which, unlike `justify-center`, leave a
-              // frame wider than the stage scrollable from its left edge.
+              // frame wider than the stage scrollable from its left edge. The padding holds the
+              // caption above the frame and the handles on its right and bottom; a phone keeps only
+              // as much as those need.
               toggles.canvas
                 ? 'justify-center overflow-hidden'
-                : 'overflow-auto overscroll-contain pt-8 pr-10 pb-10 pl-6'
+                : cn('overflow-auto overscroll-contain', mobile ? 'pt-7 pr-5 pb-5 pl-2' : 'pt-8 pr-10 pb-10 pl-6')
             )}
           >
             {toggles.canvas ? (
@@ -1083,11 +1127,9 @@ export function PrototypeLabApp({
                 onToggleArrows={() => actions.toggle('arrows')}
                 {...(deviceFrame !== undefined
                   ? { frameSize: deviceFrame }
-                  : viewportOverride === undefined
+                  : viewportPick === undefined
                     ? {}
-                    : {
-                        frameSize: { width: VIEWPORT_WIDTH[viewportOverride], height: FRAME_HEIGHT[viewportOverride] },
-                      })}
+                    : { frameSize: { width: VIEWPORT_WIDTH[viewportPick], height: FRAME_HEIGHT[viewportPick] } })}
                 selectedKey={screen === undefined ? undefined : flowNodeKey(screen.id, screen.variant)}
                 onSelect={session.showScreen}
                 onOpen={(screenId, variant) => {
@@ -1158,7 +1200,14 @@ export function PrototypeLabApp({
             )}
           </main>
 
-          <SlidePanel open={toggles.doc} side='right' widthClass='w-96' animate={!toggles.canvas}>
+          <SlidePanel
+            open={toggles.doc}
+            side='right'
+            widthClass='w-96'
+            animate={!toggles.canvas}
+            title='Docs and comments'
+            onClose={() => setToggle('doc', false)}
+          >
             <SidePanel
               prototype={
                 tabProblems.length === 0

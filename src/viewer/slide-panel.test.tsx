@@ -1,10 +1,11 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePhoneWindow } from '../../test/phone-window'
 import { SLIDE_DURATION_MS, SlidePanel } from './slide-panel'
 
 function Panel({ open }: { open: boolean }) {
   return (
-    <SlidePanel open={open} side='right' widthClass='w-96'>
+    <SlidePanel open={open} side='right' widthClass='w-96' title='Docs' onClose={() => {}}>
       <aside aria-label='Doc'>Doc</aside>
     </SlidePanel>
   )
@@ -47,12 +48,12 @@ describe('SlidePanel', () => {
 
   it('closes at once when it does not slide', () => {
     const { rerender } = render(
-      <SlidePanel open side='left' widthClass='w-64' animate={false}>
+      <SlidePanel open side='left' widthClass='w-64' animate={false} title='Screens' onClose={() => {}}>
         Screens
       </SlidePanel>
     )
     rerender(
-      <SlidePanel open={false} side='left' widthClass='w-64' animate={false}>
+      <SlidePanel open={false} side='left' widthClass='w-64' animate={false} title='Screens' onClose={() => {}}>
         Screens
       </SlidePanel>
     )
@@ -73,5 +74,48 @@ describe('SlidePanel', () => {
     })
 
     expect(screen.getByRole('complementary', { name: 'Doc' })).toBeInTheDocument()
+  })
+
+  describe('on a phone', () => {
+    it('covers the viewer under its title, with a button that closes it', () => {
+      usePhoneWindow()
+      const onClose = vi.fn()
+      render(
+        <SlidePanel open side='right' widthClass='w-96' title='Docs' onClose={onClose}>
+          <aside aria-label='Doc'>Doc</aside>
+        </SlidePanel>
+      )
+
+      const panel = screen.getByRole('dialog', { name: 'Docs' })
+      expect(panel).toHaveClass('absolute', 'inset-0')
+      expect(panel).toContainElement(screen.getByRole('complementary', { name: 'Doc' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      expect(onClose).toHaveBeenCalledOnce()
+    })
+
+    it('has no title or button in a wide window', () => {
+      render(<Panel open />)
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+    })
+
+    it('slides away as it closes, even where a wide panel would not', () => {
+      usePhoneWindow()
+      const panel = (open: boolean) => (
+        <SlidePanel open={open} side='left' widthClass='w-64' animate={false} title='Screens' onClose={() => {}}>
+          Screens list
+        </SlidePanel>
+      )
+      const { rerender } = render(panel(true))
+      rerender(panel(false))
+
+      expect(screen.getByText('Screens list')).toBeInTheDocument()
+      act(() => {
+        vi.advanceTimersByTime(SLIDE_DURATION_MS)
+      })
+      expect(screen.queryByText('Screens list')).not.toBeInTheDocument()
+    })
   })
 })

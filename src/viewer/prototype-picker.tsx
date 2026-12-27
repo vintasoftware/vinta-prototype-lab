@@ -1,19 +1,10 @@
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Check, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useIsMobile } from '../hooks/use-is-mobile'
 import { titleize } from '../lib/screen-id'
 import type { Prototype } from '../types'
-import {
-  Button,
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '../ui'
+import { Button, Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui'
+import { Flyout, FlyoutContent, FlyoutTrigger } from './flyout'
 
 /** Prototypes that sit in the same group folder, under the heading the picker shows for it. */
 export interface PrototypeGroup {
@@ -57,7 +48,18 @@ export interface PrototypePickerProps {
   prototypes: readonly Prototype[]
   slug: string
   onOpenPrototype: (slug: string) => void
+  /** Draws it as a link rather than a boxed button, as it is over the stage on a phone. */
+  link?: boolean
 }
+
+/** A header picker's button in a wide window: boxed, capped in width, and tighter once the window is narrow. */
+export const PICKER_BUTTON_CLASS = 'max-w-52 justify-between font-normal max-[1200px]:max-w-35!'
+
+/** A picker drawn as a link: its name in the link colour and a chevron, with no box around them. */
+export const PICKER_LINK_CLASS = 'min-w-0 gap-1 px-0 text-sm'
+
+/** A picker's list in a phone's sheet: as tall as the sheet has room for, with rows a finger can hit. */
+export const SHEET_LIST_CLASS = 'max-h-[55vh] **:data-[slot=command-item]:py-2.5'
 
 /**
  * Scrolls a list so its current item sits in the middle, or as near as the list's ends allow, when
@@ -76,9 +78,14 @@ export function scrollToCurrent(list: HTMLElement | null) {
   list.scrollTop = itemBox.top - listBox.top + list.scrollTop - (list.clientHeight - item.offsetHeight) / 2
 }
 
-/** The header's prototype switcher: a searchable list, grouped by the folders under `prototypes/`. */
-export function PrototypePicker({ prototypes, slug, onOpenPrototype }: PrototypePickerProps) {
+/**
+ * The prototype switcher: a searchable list, grouped by the folders under `prototypes/`. On a phone
+ * it opens as a sheet, with the search field left alone until it is tapped, so the keyboard does not
+ * cover the list as it opens.
+ */
+export function PrototypePicker({ prototypes, slug, onOpenPrototype, link = false }: PrototypePickerProps) {
   const [open, setOpen] = useState(false)
+  const mobile = useIsMobile()
   const groups = useMemo(() => groupPrototypes(prototypes), [prototypes])
   const current = prototypes.find(prototype => prototype.slug === slug)
   const list = useRef<HTMLDivElement>(null)
@@ -91,25 +98,25 @@ export function PrototypePicker({ prototypes, slug, onOpenPrototype }: Prototype
   }, [open])
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <Flyout open={open} onOpenChange={setOpen}>
+      <FlyoutTrigger asChild>
         <Button
-          variant='outline'
+          variant={link ? 'link' : 'outline'}
           size='sm'
           role='combobox'
           aria-expanded={open}
           aria-label='Prototype'
-          className='max-w-52 justify-between font-normal max-[1200px]:max-w-35!'
+          className={link ? PICKER_LINK_CLASS : PICKER_BUTTON_CLASS}
         >
           <span className='truncate'>{current?.doc.title ?? 'Choose a prototype'}</span>
-          <ChevronsUpDown className='text-muted-foreground' />
+          {link ? <ChevronDown /> : <ChevronsUpDown className='text-muted-foreground' />}
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align='start' className='w-72 p-0'>
+      </FlyoutTrigger>
+      <FlyoutContent title='Prototype' align='start' className='w-72 p-0' sheetClassName='p-0'>
         {/* Opens on the prototype that is open now, highlighted, and scrolled to it when it is out of view. */}
         <Command filter={matchesSearch} defaultValue={slug}>
           <CommandInput placeholder='Search prototypes…' />
-          <CommandList ref={list}>
+          <CommandList ref={list} {...(mobile ? { className: SHEET_LIST_CLASS } : {})}>
             <CommandEmpty>No prototype matches.</CommandEmpty>
             {groups.map(group => (
               <CommandGroup key={group.heading} heading={group.heading === '' ? undefined : group.heading}>
@@ -133,7 +140,7 @@ export function PrototypePicker({ prototypes, slug, onOpenPrototype }: Prototype
             ))}
           </CommandList>
         </Command>
-      </PopoverContent>
-    </Popover>
+      </FlyoutContent>
+    </Flyout>
   )
 }

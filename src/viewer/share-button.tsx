@@ -1,6 +1,8 @@
 import { Check, Copy, Download, ExternalLink, Share2, TriangleAlert, Upload } from 'lucide-react'
 import { useState } from 'react'
-import { Button, Popover, PopoverContent, PopoverTrigger } from '../ui'
+import { useIsMobile } from '../hooks/use-is-mobile'
+import { Button } from '../ui'
+import { Flyout, FlyoutContent, FlyoutTrigger, useInSheet } from './flyout'
 import type { ShareStatus } from './share'
 
 export interface ShareButtonProps {
@@ -30,6 +32,8 @@ export function ShareButton({ subject, component, commentCount, status, onUpload
   const [step, setStep] = useState<Step>({ name: 'idle' })
   const [copied, setCopied] = useState(false)
   const working = step.name === 'working'
+  // On a phone the button is its icon alone, the size of the ones beside it.
+  const mobile = useIsMobile()
 
   const run = async (doing: 'upload' | 'download') => {
     setStep({ name: 'working', doing })
@@ -47,28 +51,31 @@ export function ShareButton({ subject, component, commentCount, status, onUpload
   }
 
   return (
-    <Popover
+    <Flyout
       onOpenChange={open => {
         if (open && !working) {
           setStep({ name: 'idle' })
         }
       }}
     >
-      <PopoverTrigger asChild>
-        <Button variant='ghost' size='sm' aria-label='Share' title='Share a static copy of this view'>
+      <FlyoutTrigger asChild>
+        <Button
+          variant='ghost'
+          size={mobile ? 'icon-sm' : 'sm'}
+          aria-label='Share'
+          title='Share a static copy of this view'
+        >
           <Share2 />
-          <span className='max-[1400px]:hidden!'>Share</span>
+          {!mobile && <span className='max-[1400px]:hidden!'>Share</span>}
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align='end' className='w-80 space-y-3 text-sm'>
-        <div>
-          <p className='font-semibold'>Share a static copy</p>
-          <p className='mt-1 text-muted-foreground text-xs'>
-            {subject}
-            {component === undefined ? '' : `, with ${component} picked`}, plus the documentation and{' '}
-            {commentCount === 1 ? '1 comment' : `${commentCount} comments`}. Whoever opens it needs no Prototype Lab.
-          </p>
-        </div>
+      </FlyoutTrigger>
+      <FlyoutContent
+        title='Share a static copy'
+        align='end'
+        className='w-80 space-y-3 text-sm'
+        sheetClassName='space-y-3 text-sm'
+      >
+        <ShareSummary subject={subject} component={component} commentCount={commentCount} />
 
         <p className='flex gap-2 rounded-md border border-warning-border bg-warning-subtle p-2 text-warning text-xs'>
           <TriangleAlert className='mt-0.5 size-3.5 shrink-0' />
@@ -140,7 +147,27 @@ export function ShareButton({ subject, component, commentCount, status, onUpload
             {step.error}
           </p>
         )}
-      </PopoverContent>
-    </Popover>
+      </FlyoutContent>
+    </Flyout>
+  )
+}
+
+/** What the share will hold. A sheet already carries the heading, so there it is the line alone. */
+function ShareSummary({
+  subject,
+  component,
+  commentCount,
+}: Pick<ShareButtonProps, 'subject' | 'component' | 'commentCount'>) {
+  const inSheet = useInSheet()
+
+  return (
+    <div>
+      {!inSheet && <p className='font-semibold'>Share a static copy</p>}
+      <p className={inSheet ? 'text-muted-foreground text-xs' : 'mt-1 text-muted-foreground text-xs'}>
+        {subject}
+        {component === undefined ? '' : `, with ${component} picked`}, plus the documentation and{' '}
+        {commentCount === 1 ? '1 comment' : `${commentCount} comments`}. Whoever opens it needs no Prototype Lab.
+      </p>
+    </div>
   )
 }
