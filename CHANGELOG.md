@@ -5,8 +5,19 @@ All notable changes to this package are recorded here. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **Unsaved comments are listed in the Comments tab**, whichever screen or prototype they were
+  written on, with a button to go back to each and one to discard it. A dot on the tab says there
+  are some.
+- **The browser asks before you leave with unsaved comments.** A reload by the dev server does not ask.
+
 ### Fixed
 
+- **An unsaved comment is kept when you look elsewhere**: changing the panel's tab, closing the
+  panel, picking another component or opening another screen no longer loses what was typed. Each
+  component and each comment being edited keeps its own draft until it is saved or cancelled. Drafts
+  also survive a reload, the dev server's or the browser's, until the browser tab is closed.
 - A screen with a chart no longer renders on every frame. The component tree now keeps its last
   read when the rows and their elements stay the same, so a chart's redraw does not render the
   screen again. Before, the tab used a full CPU core, and its memory grew by about 20 MB a second.

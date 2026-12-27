@@ -77,3 +77,6 @@ export const THUMBNAIL_SCALE = {
  * answers.
  */
 export const STORYBOOK_URL = 'http://localhost:6006'
+
+/** Sent on the window as the dev server is about to reload the page, by the entry the plugin writes. */
+export const DEV_RELOAD_EVENT = 'prototype-lab:dev-reload'

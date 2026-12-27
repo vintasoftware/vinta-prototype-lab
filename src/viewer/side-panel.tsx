@@ -13,6 +13,21 @@ import { VersionChip } from './screen-list'
 /** The panel's tabs: its own, or the id of a tab the project added. */
 export type PanelTab = BuiltInPanelTab | (string & {})
 
+/** One line of the list of unsaved comments. */
+export interface PendingComment {
+  key: string
+  title: string
+  body: string
+  /** Set when it changes an existing comment. */
+  editing: boolean
+  /** Where it was written: the prototype, when another one is open, and the screen. */
+  place: string
+  target: string
+  /** Goes back to where it was written and opens it. Absent when that is no longer there. */
+  onContinue?: () => void
+  onDiscard: () => void
+}
+
 export interface SidePanelProps {
   prototype: Prototype
   /** The tab shown, when the viewer decides it, as a pin clicked on the canvas opens Comments. */
@@ -30,6 +45,13 @@ export interface SidePanelProps {
   /** The comment being written or changed, if any. `new` means one is being written. */
   composing?: 'new' | Annotation
   onCompose: (composing: 'new' | Annotation | undefined) => void
+  /** Closes the form and throws away what was typed in it. */
+  onCancelComment: () => void
+  /** What was typed and not saved, for the comment being written or the one the button would open. */
+  unsavedDraft?: CommentDraft
+  onDraftChange: (draft: CommentDraft | undefined) => void
+  /** Every unsaved comment but the one open in the form, on any screen, so none is forgotten where it was written. */
+  pending?: readonly PendingComment[]
   onSave: (draft: CommentDraft) => void
   onDelete: (note: Annotation) => void
   onToggleResolved: (note: Annotation) => void
@@ -58,6 +80,10 @@ export function SidePanel({
   canEdit,
   composing,
   onCompose,
+  onCancelComment,
+  unsavedDraft,
+  onDraftChange,
+  pending = [],
   onSave,
   onDelete,
   onToggleResolved,
@@ -70,6 +96,9 @@ export function SidePanel({
   custom,
 }: SidePanelProps) {
   const issueCount = prototype.issues.length
+  // A new comment has nothing to point at once its component is let go of; its text is in the list.
+  const formOpen = composing !== undefined && (composing !== 'new' || target !== undefined)
+  const unsavedCount = pending.length + (formOpen && unsavedDraft !== undefined ? 1 : 0)
 
   return (
     <aside className='flex w-96 shrink-0 flex-col border-border border-l bg-card'>
@@ -83,7 +112,14 @@ export function SidePanel({
         <div className='shrink-0 overflow-x-auto overflow-y-hidden pb-0.5'>
           <TabsList variant='line' className='px-3 pt-2'>
             <TabsTrigger value='doc'>Doc</TabsTrigger>
-            <TabsTrigger value='notes'>Comments {notes.length > 0 && `(${notes.length})`}</TabsTrigger>
+            <TabsTrigger value='notes'>
+              Comments {notes.length > 0 && `(${notes.length})`}
+              {unsavedCount > 0 && (
+                <span title={`${unsavedCount} unsaved`} className='size-1.5 rounded-full bg-warning'>
+                  <span className='sr-only'>{unsavedCount} unsaved</span>
+                </span>
+              )}
+            </TabsTrigger>
             <TabsTrigger value='issues'>Problems {issueCount > 0 && `(${issueCount})`}</TabsTrigger>
             {dev !== undefined && <TabsTrigger value='dev'>Dev</TabsTrigger>}
             {custom?.tabs.map(tab => (
@@ -102,7 +138,7 @@ export function SidePanel({
         </TabsContent>
 
         <TabsContent value='notes' className='min-h-0 flex-1 overflow-y-auto px-4 py-3'>
-          {canEdit && composing === undefined && (
+          {canEdit && !formOpen && (
             <div className='mb-3'>
               <Button
                 size='sm'
@@ -112,12 +148,16 @@ export function SidePanel({
                 onClick={() => onCompose('new')}
               >
                 <MessageSquarePlus />
-                {target === undefined ? 'Pick a component to comment on' : `Comment on ${target}`}
+                {target === undefined
+                  ? 'Pick a component to comment on'
+                  : unsavedDraft === undefined
+                    ? `Comment on ${target}`
+                    : `Continue the comment on ${target}`}
               </Button>
             </div>
           )}
 
-          {composing !== undefined && (
+          {formOpen && (
             <div className='mb-3'>
               <CommentComposer
                 // A new form per comment, and per element: the fields are seeded once, so a reused
@@ -126,13 +166,28 @@ export function SidePanel({
                 target={composing === 'new' ? (target ?? '') : composing.target}
                 {...(composing === 'new' ? {} : { editing: composing })}
                 author={author}
+                {...(unsavedDraft === undefined ? {} : { unsaved: unsavedDraft })}
+                onChange={onDraftChange}
                 onSave={onSave}
-                onCancel={() => onCompose(undefined)}
+                onCancel={onCancelComment}
                 saving={saving}
                 {...(saveError === undefined ? {} : { error: saveError })}
                 {...(composing !== 'new' || suggestedName === undefined ? {} : { suggestedName })}
               />
             </div>
+          )}
+
+          {pending.length > 0 && (
+            <section aria-label='Unsaved comments' className='mb-4'>
+              <h3 className='mb-2 font-semibold text-sm'>Unsaved comments ({pending.length})</h3>
+              <ul className='flex flex-col gap-2'>
+                {pending.map(({ key, ...comment }) => (
+                  <li key={key}>
+                    <PendingRow {...comment} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {notes.length === 0 ? (
@@ -242,6 +297,38 @@ export function PrototypeDocPanel({ prototype }: { prototype: Prototype }) {
       ) : (
         <Markdown source={doc.body} className='mt-3' />
       )}
+    </div>
+  )
+}
+
+/** One unsaved comment, with the way back to it. */
+function PendingRow({ title, body, editing, place, target, onContinue, onDiscard }: Omit<PendingComment, 'key'>) {
+  const name = title.trim() === '' ? 'Untitled comment' : title
+
+  return (
+    <div className='rounded-md border border-border border-dashed'>
+      <div className='p-3'>
+        <p className='font-medium text-sm'>{name}</p>
+        {body.trim() !== '' && <p className='whitespace-pre-wrap text-muted-foreground text-sm'>{body}</p>}
+        <p className='mt-2 text-muted-foreground text-xs'>
+          {editing ? 'Changes to a comment' : 'New comment'} on {place}
+        </p>
+        <p className='font-mono text-muted-foreground text-xs'>{target}</p>
+        {onContinue === undefined && (
+          <p className='mt-2 text-warning text-xs'>What it was written on is gone. Copy the text to keep it.</p>
+        )}
+      </div>
+      <div className='flex items-center gap-1 border-border border-t px-2 py-1'>
+        {onContinue !== undefined && (
+          <Button variant='ghost' size='sm' aria-label={`Continue "${name}"`} onClick={onContinue}>
+            <Pencil />
+            Continue
+          </Button>
+        )}
+        <Button variant='ghost' size='sm' className='ml-auto' aria-label={`Discard "${name}"`} onClick={onDiscard}>
+          Discard
+        </Button>
+      </div>
     </div>
   )
 }

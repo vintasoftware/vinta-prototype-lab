@@ -28,6 +28,13 @@ export interface CommentComposerProps {
   editing?: Annotation
   /** Name to fill in, remembered from the last comment written here. */
   author: string
+  /** What was typed here before the form was last closed, to go on from instead of starting afresh. */
+  unsaved?: CommentDraft
+  /**
+   * Told of every change, so the draft outlives the form: a panel tab unmounts it when it is left.
+   * Undefined when the form is back to how it started, with nothing in it to lose.
+   */
+  onChange: (draft: CommentDraft | undefined) => void
   onSave: (draft: CommentDraft) => void
   onCancel: () => void
   /** Set when the last save failed, so the person can try again without losing what they typed. */
@@ -45,19 +52,29 @@ export function CommentComposer({
   target,
   editing,
   author,
+  unsaved,
+  onChange,
   onSave,
   onCancel,
   error,
   saving,
   suggestedName,
 }: CommentComposerProps) {
-  const [draft, setDraft] = useState<CommentDraft>({
+  const [untouched] = useState<CommentDraft>({
     kind: editing?.kind ?? 'spec',
     title: editing?.title ?? '',
     body: editing?.body ?? '',
     author: editing?.author ?? author,
     ...(suggestedName === undefined ? {} : { name: suggestedName }),
   })
+  const [draft, setDraft] = useState(unsaved ?? untouched)
+
+  const change = (changed: Partial<CommentDraft>) => {
+    const next = { ...draft, ...changed }
+    setDraft(next)
+    const fields = ['kind', 'title', 'body', 'author', 'name'] as const
+    onChange(fields.every(field => next[field] === untouched[field]) ? undefined : next)
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -80,7 +97,7 @@ export function CommentComposer({
           <input
             aria-label='Name this element'
             value={draft.name}
-            onChange={event => setDraft(current => ({ ...current, name: event.target.value }))}
+            onChange={event => change({ name: event.target.value })}
             className='rounded-md border border-border bg-background px-2 py-1.5 font-mono text-foreground text-sm'
           />
         </label>
@@ -90,7 +107,7 @@ export function CommentComposer({
         size='sm'
         aria-label='Kind'
         value={draft.kind}
-        onChange={event => setDraft(current => ({ ...current, kind: event.target.value as AnnotationKind }))}
+        onChange={event => change({ kind: event.target.value as AnnotationKind })}
       >
         {ANNOTATION_KINDS.map(kind => (
           <NativeSelectOption key={kind} value={kind}>
@@ -103,7 +120,7 @@ export function CommentComposer({
         aria-label='Title'
         placeholder='What must the engineer get right?'
         value={draft.title}
-        onChange={event => setDraft(current => ({ ...current, title: event.target.value }))}
+        onChange={event => change({ title: event.target.value })}
         className='rounded-md border border-border bg-background px-2 py-1.5 text-sm'
       />
 
@@ -112,7 +129,7 @@ export function CommentComposer({
         placeholder='Markdown. The detail behind the title.'
         rows={4}
         value={draft.body}
-        onChange={event => setDraft(current => ({ ...current, body: event.target.value }))}
+        onChange={event => change({ body: event.target.value })}
         className='rounded-md border border-border bg-background px-2 py-1.5 text-sm'
       />
 
@@ -120,7 +137,7 @@ export function CommentComposer({
         aria-label='Author'
         placeholder='Your name'
         value={draft.author}
-        onChange={event => setDraft(current => ({ ...current, author: event.target.value }))}
+        onChange={event => change({ author: event.target.value })}
         className='rounded-md border border-border bg-background px-2 py-1.5 text-sm'
       />
 
