@@ -1,15 +1,24 @@
-import { RotateCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { RotateCw, Scaling } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { DEVICE_PRESETS, type DevicePreset } from '../lib/constants'
 import {
   clampFrameSide,
   type DeviceFrame,
   type FrameSize,
   type FrameZoom,
+  frameName,
   rotatedFrame,
   ZOOM_LEVELS,
 } from '../lib/device-frame'
-import { Button, NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '../ui'
+import {
+  Button,
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '../ui'
 
 export interface DeviceToolbarProps {
   /** The size chosen here, or `undefined` for the viewport's own size. */
@@ -30,6 +39,40 @@ const RESPONSIVE_OPTION = 'responsive'
 
 /** The selects sit at the height of the header's small buttons. */
 const SELECT_CLASS = '[&_select]:h-8'
+
+/**
+ * The Custom size button beside the viewport switcher, which opens the device toolbar. It is tinted
+ * while a size or a zoom is set in there, so a frame that is not the viewport's own is explained.
+ */
+export function DeviceMenu(props: DeviceToolbarProps) {
+  const { frame, defaultName, zoom } = props
+  const changed = frame !== undefined || zoom !== 'fit'
+  const inUse = [frameName(frame, defaultName), ...(zoom === 'fit' ? [] : [`${Math.round(zoom * 100)}%`])].join(' · ')
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant={changed ? 'light' : 'ghost'} size='sm' title={`Device, size and zoom: ${inUse}`}>
+          <Scaling />
+          Custom size
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align='end'
+        aria-label='Custom size'
+        // A size still being typed applies when its field loses focus, which the field would not do
+        // if the popover went away under it.
+        onInteractOutside={() => {
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur()
+          }
+        }}
+      >
+        <DeviceToolbar {...props} />
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 /**
  * The device toolbar, as in Chrome's DevTools: a device list (or the viewport's own size, or a free
@@ -55,55 +98,73 @@ export function DeviceToolbar({ frame, onFrame, defaultSize, defaultName, zoom, 
   }
 
   return (
-    <div className='flex items-center gap-1'>
-      <NativeSelect
-        aria-label='Device'
-        title={`${defaultName}: ${defaultSize.width} × ${defaultSize.height}`}
-        className={`w-40 ${SELECT_CLASS}`}
-        value={selected}
-        onChange={event => chooseDevice(event.target.value)}
-      >
-        <NativeSelectOption value={DEFAULT_OPTION}>{defaultName}</NativeSelectOption>
-        <NativeSelectOption value={RESPONSIVE_OPTION}>Responsive</NativeSelectOption>
-        {GROUPS.map(group => (
-          <NativeSelectOptGroup key={group} label={group}>
-            {DEVICE_PRESETS.filter(preset => preset.group === group).map(preset => (
-              <NativeSelectOption key={preset.id} value={preset.id}>
-                {preset.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelectOptGroup>
-        ))}
-      </NativeSelect>
+    <div className='space-y-3'>
+      <Row label='Device'>
+        <NativeSelect
+          aria-label='Device'
+          title={`${defaultName}: ${defaultSize.width} × ${defaultSize.height}`}
+          className={`w-full ${SELECT_CLASS}`}
+          value={selected}
+          onChange={event => chooseDevice(event.target.value)}
+        >
+          <NativeSelectOption value={DEFAULT_OPTION}>{defaultName}</NativeSelectOption>
+          <NativeSelectOption value={RESPONSIVE_OPTION}>Responsive</NativeSelectOption>
+          {GROUPS.map(group => (
+            <NativeSelectOptGroup key={group} label={group}>
+              {DEVICE_PRESETS.filter(preset => preset.group === group).map(preset => (
+                <NativeSelectOption key={preset.id} value={preset.id}>
+                  {preset.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelectOptGroup>
+          ))}
+        </NativeSelect>
+      </Row>
 
-      <SizeField label='Width' value={size.width} onCommit={width => onFrame({ width, height: size.height })} />
-      <span aria-hidden='true' className='text-muted-foreground text-xs'>
-        ×
+      <Row label='Size'>
+        <SizeField label='Width' value={size.width} onCommit={width => onFrame({ width, height: size.height })} />
+        <span aria-hidden='true' className='text-muted-foreground text-xs'>
+          ×
+        </span>
+        <SizeField label='Height' value={size.height} onCommit={height => onFrame({ width: size.width, height })} />
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          aria-label='Rotate'
+          title='Rotate'
+          onClick={() => onFrame(rotatedFrame(frame ?? size))}
+        >
+          <RotateCw />
+        </Button>
+      </Row>
+
+      <Row label='Zoom'>
+        <NativeSelect
+          aria-label='Zoom'
+          className={`w-full ${SELECT_CLASS}`}
+          value={String(zoom)}
+          onChange={event => onZoom(event.target.value === 'fit' ? 'fit' : Number(event.target.value))}
+        >
+          <NativeSelectOption value='fit'>Fit</NativeSelectOption>
+          {ZOOM_LEVELS.map(level => (
+            <NativeSelectOption key={level} value={String(level)}>
+              {Math.round(level * 100)}%
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </Row>
+    </div>
+  )
+}
+
+/** One line of the toolbar. The controls carry their own names, so the text is only for the eye. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className='flex items-center gap-2'>
+      <span aria-hidden='true' className='w-12 shrink-0 text-muted-foreground text-sm'>
+        {label}
       </span>
-      <SizeField label='Height' value={size.height} onCommit={height => onFrame({ width: size.width, height })} />
-      <Button
-        variant='ghost'
-        size='icon-sm'
-        aria-label='Rotate'
-        title='Rotate'
-        onClick={() => onFrame(rotatedFrame(frame ?? size))}
-      >
-        <RotateCw />
-      </Button>
-
-      <NativeSelect
-        aria-label='Zoom'
-        className={`w-24 ${SELECT_CLASS}`}
-        value={String(zoom)}
-        onChange={event => onZoom(event.target.value === 'fit' ? 'fit' : Number(event.target.value))}
-      >
-        <NativeSelectOption value='fit'>Fit</NativeSelectOption>
-        {ZOOM_LEVELS.map(level => (
-          <NativeSelectOption key={level} value={String(level)}>
-            {Math.round(level * 100)}%
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <div className='flex min-w-0 flex-1 items-center gap-1'>{children}</div>
     </div>
   )
 }

@@ -1,40 +1,29 @@
 import {
   ArrowLeft,
   Crosshair,
-  LayoutGrid,
   type LucideIcon,
-  Maximize,
-  MessageSquare,
   MonitorPlay,
   PanelLeft,
   PanelLeftClose,
   PanelRight,
   PanelRightClose,
   RotateCcw,
-  SquareDashedMousePointer,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ViewToggle, ViewToggles } from '../hooks/use-view-toggles'
 import { VIEWPORT_LABEL } from '../lib/constants'
 import type { Prototype, PrototypeVersion, ScreenViewport } from '../types'
-import { Badge, Button, SegmentedToggle } from '../ui'
-import { DeviceToolbar, type DeviceToolbarProps } from './device-toolbar'
+import { Button, SegmentedToggle } from '../ui'
+import { DeviceMenu, type DeviceToolbarProps } from './device-toolbar'
 import { PrototypePicker } from './prototype-picker'
 import { VersionPicker } from './version-picker'
+import { ViewMenu } from './view-menu'
 import { VintaWordmark } from './vinta-wordmark'
 
 const VIEWPORT_OPTIONS = (['mobile', 'tablet', 'desktop'] as const).map(value => ({
   value,
   label: VIEWPORT_LABEL[value],
 }))
-
-/** The toggles the header shows as named buttons, in the order they sit. */
-const MODES: readonly { name: ViewToggle; label: string; Icon: LucideIcon }[] = [
-  { name: 'canvas', label: 'Canvas', Icon: LayoutGrid },
-  { name: 'inspect', label: 'Inspect', Icon: Crosshair },
-  { name: 'hotspots', label: 'Hotspots', Icon: SquareDashedMousePointer },
-  { name: 'notes', label: 'Comments', Icon: MessageSquare },
-]
 
 export interface ViewerHeaderProps {
   prototypes: readonly Prototype[]
@@ -45,12 +34,12 @@ export interface ViewerHeaderProps {
   onViewportChange?: (viewport: ScreenViewport) => void
   toggles: ViewToggles
   onToggle: (name: ViewToggle) => void
-  /** Shown on the Comments button, so the count is visible with the panel closed. */
+  /** Shown beside Comments in the View menu. */
   noteCount: number
   canGoBack: boolean
   onBack: () => void
   onRestart: () => void
-  /** The device list, size, rotate and zoom, beside the viewport switcher. */
+  /** The device list, size, rotate and zoom, under Custom size beside the viewport switcher. */
   device: DeviceToolbarProps
   /** Shows the screen alone, without the viewer; left out when there is no screen to show. */
   onPresent?: () => void
@@ -61,13 +50,13 @@ export interface ViewerHeaderProps {
   /** The guided tour player's address. The Tours link shows only when the project has built one. */
   playerHref?: string
   onVersionChange?: (version: string | undefined) => void
-  /** The Share button, beside Present. */
+  /** The Share button, at the end of the row, before the doc panel's. */
   share?: ReactNode
 }
 
 /** A button's text, dropped on a window too narrow for it; the icon and tooltip stay. */
 function Label({ children }: { children: string }) {
-  return <span className='max-[1920px]:hidden!'>{children}</span>
+  return <span className='max-[1400px]:hidden!'>{children}</span>
 }
 
 export function ViewerHeader({
@@ -125,22 +114,25 @@ export function ViewerHeader({
           <SegmentedToggle size='sm' options={VIEWPORT_OPTIONS} value={viewport} onValueChange={onViewportChange} />
         )}
 
-        <DeviceToolbar {...device} />
+        <DeviceMenu {...device} />
 
-        {MODES.map(({ name, label, Icon }) => (
-          <Button
-            key={name}
-            variant={toggles[name] ? 'light' : 'ghost'}
-            size='sm'
-            aria-label={label}
-            title={label}
-            onClick={() => onToggle(name)}
-          >
-            <Icon />
-            <Label>{label}</Label>
-            {name === 'notes' && noteCount > 0 && <Badge variant='neutral'>{noteCount}</Badge>}
-          </Button>
-        ))}
+        <ViewMenu
+          toggles={toggles}
+          onToggle={onToggle}
+          noteCount={noteCount}
+          {...(onPresent === undefined ? {} : { onPresent })}
+        />
+
+        <Button
+          variant={toggles.inspect ? 'light' : 'ghost'}
+          size='sm'
+          aria-label='Inspect'
+          title='Inspect'
+          onClick={() => onToggle('inspect')}
+        >
+          <Crosshair />
+          <Label>Inspect</Label>
+        </Button>
 
         {playerHref !== undefined && (
           <Button variant='ghost' size='sm' asChild>
@@ -158,18 +150,6 @@ export function ViewerHeader({
         )}
 
         {share}
-
-        {onPresent !== undefined && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label='Present the screen'
-            title='Present: only the screen, without the viewer (P)'
-            onClick={onPresent}
-          >
-            <Maximize />
-          </Button>
-        )}
 
         <PanelButton
           open={toggles.doc}

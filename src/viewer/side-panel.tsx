@@ -47,6 +47,9 @@ export interface SidePanelProps {
   onCompose: (composing: 'new' | Annotation | undefined) => void
   /** Closes the form and throws away what was typed in it. */
   onCancelComment: () => void
+  /** Puts the cursor in the open form's Title field, once; `onTitleFocused` says it is done. */
+  focusTitle?: boolean
+  onTitleFocused?: () => void
   /** What was typed and not saved, for the comment being written or the one the button would open. */
   unsavedDraft?: CommentDraft
   onDraftChange: (draft: CommentDraft | undefined) => void
@@ -81,6 +84,8 @@ export function SidePanel({
   composing,
   onCompose,
   onCancelComment,
+  focusTitle = false,
+  onTitleFocused,
   unsavedDraft,
   onDraftChange,
   pending = [],
@@ -170,6 +175,8 @@ export function SidePanel({
                 onChange={onDraftChange}
                 onSave={onSave}
                 onCancel={onCancelComment}
+                focusTitle={focusTitle}
+                {...(onTitleFocused === undefined ? {} : { onTitleFocused })}
                 saving={saving}
                 {...(saveError === undefined ? {} : { error: saveError })}
                 {...(composing !== 'new' || suggestedName === undefined ? {} : { suggestedName })}

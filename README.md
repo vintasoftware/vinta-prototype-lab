@@ -278,7 +278,7 @@ const { goToScreen, back } = useScreenNavigation()
 </div>
 ```
 
-A hotspot is invisible until the viewer's **Hotspots** toggle reveals it, so a static mock reads as a
+A hotspot is invisible until **View > Hotspots** reveals it, so a static mock reads as a
 static mock and still clicks through.
 
 **A hotspot covers its parent**, which is what keeps it on its target at every viewport — wrap the
@@ -318,7 +318,7 @@ as **All**. A prototype with no `version-` lines works as before.
 ## Comments pinned to the UI
 
 **Write them in the viewer.** Pick a component — click its row, or turn on Inspect and click it on
-the screen — then **Comment on …** in the Comments panel. Editing, resolving and deleting are on
+the screen — then the comment icon on its label, or **Comment on …** in the Comments panel. Editing, resolving and deleting are on
 each comment. Everything is written straight to `annotations.json`, in the same shape a person
 hand-writes, so comments are reviewed in the pull request with the rest of the change.
 
@@ -710,11 +710,13 @@ read. Images and fonts served by the dev server are embedded in the page.
 - **Deep links.** The URL carries the screen: `#/p/patient-booking/choose-time/no-slots`, and the
   picked component with it. Paste it into a ticket. In-prototype **Back** is the flow's own back, so
   the URL is replaced rather than pushed.
-- **Device toolbar.** Beside the viewport switcher: device presets, width and height, rotate, and
-  zoom. The browser remembers the choice.
+- **View menu.** Canvas, Comments, Hotspots and Full-screen, each with its key. The info button
+  beside Hotspots says what they are. Turning Comments on opens the Comments tab too.
+- **Device toolbar.** Under **Custom size**, beside Mobile / Tablet / Desktop: device presets, width and
+  height, rotate, and zoom. The browser remembers the choice, and the button is tinted while one is set.
 - **Resizing the frame.** Drag its edges, or use the arrow keys on a focused handle. A double click
   resets it. `@media` queries still follow the browser window, not the frame.
-- **Presenting.** `p`, the header button, or `?present` in the URL shows only the screen, at the
+- **Presenting.** `p`, **View > Full-screen**, or `?present` in the URL shows only the screen, at the
   size chosen in the viewer, scaled down if the window is smaller. `?present=fill` fills the window
   instead: start the server with `--host` and open that on a phone or tablet. `Esc` exits.
 - **Light, dark or system.** `?theme=dark` in the URL draws the viewer dark, `?theme=system` follows

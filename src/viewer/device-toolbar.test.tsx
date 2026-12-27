@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { DeviceFrame, FrameZoom } from '../lib/device-frame'
-import { DeviceToolbar } from './device-toolbar'
+import { DeviceMenu, DeviceToolbar } from './device-toolbar'
 
 function renderToolbar(frame?: DeviceFrame, zoom: FrameZoom = 'fit') {
   const onFrame = vi.fn()
@@ -124,5 +124,49 @@ describe('DeviceToolbar', () => {
 
     await userEvent.selectOptions(zoom, 'Fit')
     expect(onZoom).toHaveBeenLastCalledWith('fit')
+  })
+})
+
+describe('DeviceMenu', () => {
+  function renderMenu(frame?: DeviceFrame, zoom: FrameZoom = 'fit') {
+    const onFrame = vi.fn()
+    render(
+      <DeviceMenu
+        frame={frame}
+        onFrame={onFrame}
+        defaultSize={{ width: 834, height: 820 }}
+        defaultName='Tablet default'
+        zoom={zoom}
+        onZoom={vi.fn()}
+      />
+    )
+    return { onFrame, button: screen.getByRole('button', { name: 'Custom size' }) }
+  }
+
+  it('is plain at the default size, and says so', () => {
+    const { button } = renderMenu()
+
+    expect(button).toHaveAttribute('data-variant', 'ghost')
+    expect(button).toHaveAttribute('title', 'Device, size and zoom: Tablet default')
+  })
+
+  it('stands out while a device or a zoom is set', () => {
+    const { button } = renderMenu({ deviceId: 'ipad-air', width: 820, height: 1180 }, 0.5)
+
+    expect(button).toHaveAttribute('data-variant', 'light')
+    expect(button).toHaveAttribute('title', 'Device, size and zoom: iPad Air · 50%')
+  })
+
+  it('applies a size still being typed when a click outside closes it', async () => {
+    const { onFrame, button } = renderMenu()
+    await userEvent.click(button)
+    const width = screen.getByRole('textbox', { name: 'Width' })
+    await userEvent.clear(width)
+    await userEvent.type(width, '700')
+
+    await userEvent.click(document.body)
+
+    expect(onFrame).toHaveBeenCalledWith({ width: 700, height: 820 })
+    expect(screen.queryByRole('textbox', { name: 'Width' })).not.toBeInTheDocument()
   })
 })

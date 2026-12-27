@@ -36,15 +36,19 @@ function renderHeader(props: Partial<ViewerHeaderProps> = {}) {
 }
 
 describe('ViewerHeader', () => {
-  it('shows the viewport switcher and the device toolbar side by side', () => {
+  it('shows the viewport switcher, with the device toolbar under Custom size', async () => {
     renderHeader({ viewport: 'desktop', onViewportChange: vi.fn() })
 
     expect(screen.getByRole('tab', { name: 'Desktop' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('combobox', { name: 'Device' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Custom size' }))
     expect(screen.getByRole('combobox', { name: 'Device' })).toBeInTheDocument()
   })
 
-  it('keeps the device toolbar when the switcher is turned off', () => {
+  it('keeps the device toolbar when the switcher is turned off', async () => {
     renderHeader()
+    await userEvent.click(screen.getByRole('button', { name: 'Custom size' }))
 
     expect(screen.queryByRole('tab', { name: 'Desktop' })).not.toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Device' })).toBeInTheDocument()
@@ -63,18 +67,20 @@ describe('ViewerHeader', () => {
     expect(link).toHaveAttribute('target', '_blank')
   })
 
-  it('offers presenting only when there is a screen to present', async () => {
+  it('offers Full-screen only when there is a screen to present', async () => {
     const onPresent = vi.fn()
     renderHeader({ onPresent })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Present the screen' }))
+    await userEvent.click(screen.getByRole('button', { name: 'View' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Full-screen' }))
 
     expect(onPresent).toHaveBeenCalledOnce()
   })
 
-  it('leaves the present button out without one', () => {
+  it('leaves Full-screen out without one', async () => {
     renderHeader()
+    await userEvent.click(screen.getByRole('button', { name: 'View' }))
 
-    expect(screen.queryByRole('button', { name: 'Present the screen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Full-screen' })).not.toBeInTheDocument()
   })
 })

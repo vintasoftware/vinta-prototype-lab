@@ -62,6 +62,9 @@ async function renderWithDocPanel(ui: Parameters<typeof render>[0]) {
   return result
 }
 
+const openView = () => userEvent.click(screen.getByRole('button', { name: 'View' }))
+const openCustomSize = () => userEvent.click(screen.getByRole('button', { name: 'Custom size' }))
+
 describe('PrototypeLabApp', () => {
   beforeEach(() => {
     window.location.hash = ''
@@ -259,7 +262,7 @@ describe('PrototypeLabApp', () => {
 
     render(<PrototypeLabApp prototypes={prototypes} storybook={false} />)
 
-    await screen.findByRole('button', { name: 'Canvas' })
+    await screen.findByRole('button', { name: 'View' })
     expect(fetch).not.toHaveBeenCalled()
     expect(screen.queryByText(/Nothing is serving Storybook at/)).not.toBeInTheDocument()
   })
@@ -295,6 +298,7 @@ describe('PrototypeLabApp', () => {
 
     it('sizes the frame to a device and remembers it on the next visit', async () => {
       const first = render(<PrototypeLabApp prototypes={prototypes} />)
+      await openCustomSize()
 
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Device' }), 'iPad Air')
 
@@ -304,6 +308,7 @@ describe('PrototypeLabApp', () => {
       first.unmount()
 
       const next = render(<PrototypeLabApp prototypes={prototypes} />)
+      await openCustomSize()
 
       expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('ipad-air')
       expect(frameOf(next.container)?.style.width).toBe('820px')
@@ -311,10 +316,12 @@ describe('PrototypeLabApp', () => {
 
     it("goes back to the screen's default size on a double click on a frame handle", async () => {
       const { container } = render(<PrototypeLabApp prototypes={prototypes} />)
+      await openCustomSize()
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Device' }), 'iPhone SE')
       expect(frameOf(container)).toHaveAttribute('data-viewport', 'mobile')
 
       await userEvent.dblClick(screen.getByRole('separator', { name: 'Frame width' }))
+      await openCustomSize()
 
       expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('default')
       expect(frameOf(container)).toHaveAttribute('data-viewport', 'desktop')
@@ -324,6 +331,7 @@ describe('PrototypeLabApp', () => {
 
     it('names a turned device by its orientation', async () => {
       render(<PrototypeLabApp prototypes={prototypes} />)
+      await openCustomSize()
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Device' }), 'iPad Air')
 
       await userEvent.click(screen.getByRole('button', { name: 'Rotate' }))
@@ -333,18 +341,21 @@ describe('PrototypeLabApp', () => {
 
     it('works beside the viewport switcher, each following the other', async () => {
       const { container } = render(<PrototypeLabApp prototypes={prototypes} />)
+      await openCustomSize()
 
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Device' }), 'iPad mini')
       expect(screen.getByRole('tab', { name: 'Tablet' })).toHaveAttribute('aria-selected', 'true')
 
       await userEvent.click(screen.getByRole('tab', { name: 'Mobile' }))
+      await openCustomSize()
       expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('default')
       expect(screen.getByRole('option', { name: 'Mobile default' })).toBeInTheDocument()
       expect(frameOf(container)?.style.width).toBe('390px')
     })
 
-    it('shows without the viewport switcher too', () => {
+    it('shows without the viewport switcher too', async () => {
       render(<PrototypeLabApp prototypes={prototypes} viewportSwitcher={false} />)
+      await openCustomSize()
 
       expect(screen.getByRole('combobox', { name: 'Device' })).toBeInTheDocument()
     })
@@ -361,13 +372,13 @@ describe('PrototypeLabApp', () => {
 
       expect(screen.getByRole('heading', { name: 'Good morning' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Stop presenting' })).toBeInTheDocument()
-      expect(screen.queryByRole('combobox', { name: 'Device' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('banner')).not.toBeInTheDocument()
       expect(window.location.search).toBe('?present')
 
       await userEvent.keyboard('{Escape}')
 
       expect(screen.queryByRole('button', { name: 'Stop presenting' })).not.toBeInTheDocument()
-      expect(screen.getByRole('combobox', { name: 'Device' })).toBeInTheDocument()
+      expect(screen.getByRole('banner')).toBeInTheDocument()
       expect(window.location.search).toBe('')
       expect(window.history.length).toBe(entries)
     })
@@ -411,10 +422,11 @@ describe('PrototypeLabApp', () => {
       expect(screen.getByRole('button', { name: 'Stop presenting' })).toBeInTheDocument()
     })
 
-    it('starts from the header button and keeps the links between screens working', async () => {
+    it('starts from the View menu and keeps the links between screens working', async () => {
       render(<PrototypeLabApp prototypes={prototypes} />)
 
-      await userEvent.click(screen.getByRole('button', { name: 'Present the screen' }))
+      await openView()
+      await userEvent.click(screen.getByRole('button', { name: 'Full-screen' }))
       await userEvent.click(screen.getByRole('button', { name: 'Book a visit' }))
 
       expect(screen.getByRole('heading', { name: 'Review your visit' })).toBeInTheDocument()
@@ -466,9 +478,11 @@ describe('PrototypeLabApp', () => {
   it('shows the canvas and opens a screen from one of its frames', async () => {
     render(<PrototypeLabApp prototypes={prototypes} />)
 
+    await openView()
     await userEvent.click(screen.getByRole('button', { name: 'Canvas' }))
 
     const home = await screen.findByRole('article', { name: 'Home' })
+    expect(screen.getByRole('region', { name: 'Canvas' })).toHaveFocus()
     const rows = within(home).getByRole('list')
     expect(within(rows).getByText('Book a visit')).toBeInTheDocument()
     expect(within(rows).getByText('Review')).toBeInTheDocument()
@@ -515,8 +529,8 @@ describe('PrototypeLabApp', () => {
     vi.stubGlobal('IntersectionObserver', undefined)
     render(<PrototypeLabApp prototypes={prototypes} />)
 
-    await userEvent.keyboard('c')
-    await userEvent.keyboard('v')
+    // Showing the comments opens the panel, so it is closed again for the pin to open.
+    await userEvent.keyboard('c]v')
     await screen.findByRole('article', { name: 'Home' })
     await userEvent.click(await screen.findByRole('button', { name: 'Note 1: One filled button per screen' }))
 
@@ -572,12 +586,13 @@ describe('PrototypeLabApp', () => {
     expect(screen.getByRole('tab', { name: 'Doc' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('opens with the doc panel shut and the comments hidden', () => {
+  it('opens with the doc panel shut and the comments hidden', async () => {
     render(<PrototypeLabApp prototypes={prototypes} />)
 
     expect(screen.queryByRole('tab', { name: 'Doc' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Comments' })).toHaveAttribute('data-variant', 'ghost')
     expect(screen.getByRole('heading', { name: 'Good morning' })).toBeInTheDocument()
+    await openView()
+    expect(screen.getByRole('button', { name: 'Comments' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('opens and closes the doc panel from the header', async () => {
@@ -666,6 +681,56 @@ describe('PrototypeLabApp', () => {
 
     expect(await screen.findByText(/which this screen does not have/)).toBeInTheDocument()
     expect(screen.getByText('confirm-booking')).toBeInTheDocument()
+  })
+
+  it('opens the Comments tab as the comments are turned on, and leaves the panel open after', async () => {
+    render(<PrototypeLabApp prototypes={prototypes} />)
+
+    await openView()
+    await userEvent.click(screen.getByRole('button', { name: 'Comments' }))
+    expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Doc' }))
+    await userEvent.keyboard('c')
+    expect(screen.getByRole('tab', { name: 'Doc' })).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('c')
+    expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  describe("the picked element's comment button", () => {
+    beforeEach(() => {
+      // happy-dom lays nothing out, and the label is drawn under the element's box.
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 10, y: 10, width: 50, height: 20 })
+      )
+    })
+
+    it('opens the comment form with the cursor in Title, again if it is already open', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Badge #task-count' }))
+      const comment = await screen.findByRole('button', { name: 'Comment on Badge' })
+
+      await userEvent.click(comment)
+      expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByLabelText('Title')).toHaveFocus()
+
+      await userEvent.type(screen.getByLabelText('Detail'), 'c')
+      await userEvent.click(comment)
+      expect(screen.getByLabelText('Title')).toHaveFocus()
+      expect(screen.getByLabelText('Detail')).toHaveValue('c')
+    })
+
+    it('leaves the focus alone when the tab is only come back to', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Badge #task-count' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Comment on Badge' }))
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Doc' }))
+      await userEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+
+      expect(screen.getByLabelText('Title')).not.toHaveFocus()
+    })
   })
 
   it('copies a link to the picked component', async () => {

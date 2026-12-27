@@ -84,7 +84,7 @@ export interface PrototypeLabActions {
   pickVersion: (version: string | undefined) => void
   /** Picks a component on the screen by the same selector `component` holds, or clears the pick. */
   pickComponent: (component: string | undefined) => void
-  /** Flips one of the viewer's switches, as its key does. */
+  /** Flips one of the viewer's switches, as its key does: turning `notes` on opens the Comments tab too. */
   toggle: (name: ViewToggle) => void
   /** Puts one of the viewer's switches in a known state. */
   setToggle: (name: ViewToggle, on: boolean) => void
@@ -99,7 +99,7 @@ export interface PrototypeLabActions {
    * screen is on stage, so to pick one on another screen, show that screen first, in the same handler.
    */
   selectNote: (id: string | undefined) => void
-  /** Opens the comment form on the picked component, in the Comments tab. Dev server only; throws when none is picked. */
+  /** Opens the comment form on the picked component, in the Comments tab, with the cursor in its Title. Dev server only; throws when none is picked. */
   composeComment: () => void
   /** Draws the screen in a viewport, or back in its own with `undefined`. */
   setViewport: (viewport: ScreenViewport | undefined) => void
