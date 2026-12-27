@@ -362,6 +362,21 @@ describe('CanvasView', () => {
     expect(onToggleArrows).toHaveBeenCalled()
   })
 
+  it('marks every arrow shape for viewer.css to paint, so the CSS of a project cannot hide it', async () => {
+    // happy-dom measures everything as empty, and an empty canvas draws no arrows.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 10, y: 10, width: 50, height: 20 })
+    )
+    renderCanvas()
+    const layer = content().querySelector('[data-flow-arrows]') as SVGElement
+    await waitFor(() => expect(layer.querySelector('[data-flow-line="active"]')).not.toBeNull())
+    const shapes = [...layer.querySelectorAll('path, rect')]
+
+    expect(shapes.filter(shape => !shape.matches('[data-flow-line], [data-flow-ring], [data-flow-head]'))).toEqual([])
+    // Paint set here instead would lose to a rule as plain as `path { stroke: none }`.
+    expect(shapes.filter(shape => shape.matches('[stroke], [stroke-width], [fill], [class*="stroke-"]'))).toEqual([])
+  })
+
   it('fades the frames an arrow does not join to the one under the pointer', async () => {
     renderCanvas()
 

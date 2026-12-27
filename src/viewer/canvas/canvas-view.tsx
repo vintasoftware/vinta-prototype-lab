@@ -1205,12 +1205,16 @@ interface CanvasArrowsProps {
 /**
  * The arrow layer: an arrow per destination and a ring around each control that leads there. It
  * can hold thousands of paths, so it renders only when the drawing or the hovered frame changes.
+ *
+ * It is drawn in the project's page, where a rule as plain as `path { stroke: none }` beats a utility
+ * class or an SVG attribute. So its paint is in `viewer.css`, keyed off the `data-flow-*` attributes.
  */
 const CanvasArrows = memo(function CanvasArrows({ drawing, hovered, width, height }: CanvasArrowsProps) {
   const related = (edge: FlowEdge) => hovered === undefined || edge.from === hovered || edge.to === hovered
 
   return (
     <svg
+      data-flow-arrows=''
       aria-hidden='true'
       width={width}
       height={height}
@@ -1226,7 +1230,7 @@ const CanvasArrows = memo(function CanvasArrows({ drawing, hovered, width, heigh
           markerHeight='8'
           orient='auto-start-reverse'
         >
-          <path d='M 0 0 L 10 5 L 0 10 z' fill='currentColor' className='text-primary' />
+          <path d='M 0 0 L 10 5 L 0 10 z' data-flow-head='active' />
         </marker>
         <marker
           id='flow-arrow-faded'
@@ -1237,7 +1241,7 @@ const CanvasArrows = memo(function CanvasArrows({ drawing, hovered, width, heigh
           markerHeight='8'
           orient='auto-start-reverse'
         >
-          <path d='M 0 0 L 10 5 L 0 10 z' fill='currentColor' className='text-border' />
+          <path d='M 0 0 L 10 5 L 0 10 z' data-flow-head='faded' />
         </marker>
       </defs>
 
@@ -1251,13 +1255,7 @@ const CanvasArrows = memo(function CanvasArrows({ drawing, hovered, width, heigh
           width={ring.rect.width + 4}
           height={ring.rect.height + 4}
           rx={3}
-          fill='none'
-          strokeWidth={1.5}
-          vectorEffect='non-scaling-stroke'
-          className={cn(
-            ring.kind === 'screen' ? 'stroke-primary' : 'stroke-muted-foreground',
-            hovered !== undefined && hovered !== ring.node && 'opacity-30'
-          )}
+          className={cn(hovered !== undefined && hovered !== ring.node && 'opacity-30')}
         />
       ))}
 
@@ -1265,21 +1263,13 @@ const CanvasArrows = memo(function CanvasArrows({ drawing, hovered, width, heigh
         const active = related(arrow.edge)
         return (
           <g key={edgeKey(arrow.edge)} className={cn(!active && 'opacity-25')}>
+            <path d={arrow.d} data-flow-line='halo' />
             <path
               d={arrow.d}
-              fill='none'
-              strokeWidth={5}
-              vectorEffect='non-scaling-stroke'
-              className='stroke-background'
-            />
-            <path
-              d={arrow.d}
-              fill='none'
-              strokeWidth={hovered !== undefined && active ? 2.5 : 1.5}
-              strokeDasharray={arrow.backward ? '6 4' : undefined}
-              vectorEffect='non-scaling-stroke'
+              data-flow-line={active ? 'active' : 'faded'}
+              data-flow-strong={hovered !== undefined && active ? '' : undefined}
+              data-flow-backward={arrow.backward ? '' : undefined}
               markerEnd={active ? 'url(#flow-arrow)' : 'url(#flow-arrow-faded)'}
-              className={active ? 'stroke-primary' : 'stroke-border'}
             />
           </g>
         )

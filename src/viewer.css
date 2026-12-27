@@ -166,14 +166,99 @@
   &.outline-success {
     outline-color: var(--border-success-default);
   }
-  &.stroke-primary {
-    stroke: var(--border-primary-default);
-  }
 }
 
 /* What shows past the viewer's edges, when the page is pulled further than it scrolls. */
 body:has([data-lab-theme='dark']) {
   background-color: oklch(0.151 0.02 268);
+}
+
+/* The canvas arrows' colours. Registered as colours so that a project token that is not one, such as
+   a `--primary` kept as bare HSL numbers, falls back to the value here. Used straight in `stroke`,
+   it would leave the lines with no stroke at all. */
+@property --flow-active {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4263eb;
+}
+
+@property --flow-faded {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ced4da;
+}
+
+@property --flow-halo {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --flow-control {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #868e96;
+}
+
+[data-flow-arrows] {
+  --flow-active: var(--primary);
+  --flow-faded: var(--border);
+  --flow-halo: var(--background);
+  --flow-control: var(--muted-foreground);
+}
+
+[data-lab-theme='dark'] [data-flow-arrows] {
+  --flow-active: var(--border-primary-default);
+}
+
+/* The arrows are drawn in the project's page, so its own rules for `svg` and `path` reach them.
+   Important, to win over those; in a layer, since an important rule in a layer also wins over an
+   important one outside any. */
+@layer components {
+  [data-flow-arrows] {
+    position: absolute !important;
+    overflow: visible !important;
+    max-width: none !important;
+  }
+
+  [data-flow-arrows] :is([data-flow-line], [data-flow-ring]) {
+    fill: none !important;
+    stroke: var(--flow-active) !important;
+    stroke-width: 1.5px !important;
+    stroke-opacity: 1 !important;
+    stroke-dasharray: none !important;
+    vector-effect: non-scaling-stroke !important;
+  }
+
+  [data-flow-arrows] [data-flow-ring]:not([data-flow-ring='screen']) {
+    stroke: var(--flow-control) !important;
+  }
+
+  [data-flow-arrows] [data-flow-line='faded'] {
+    stroke: var(--flow-faded) !important;
+  }
+
+  [data-flow-arrows] [data-flow-line='halo'] {
+    stroke: var(--flow-halo) !important;
+    stroke-width: 5px !important;
+  }
+
+  [data-flow-arrows] [data-flow-strong] {
+    stroke-width: 2.5px !important;
+  }
+
+  [data-flow-arrows] [data-flow-backward] {
+    stroke-dasharray: 6 4 !important;
+  }
+
+  [data-flow-arrows] [data-flow-head] {
+    fill: var(--flow-active) !important;
+    stroke: none !important;
+  }
+
+  [data-flow-arrows] [data-flow-head='faded'] {
+    fill: var(--flow-faded) !important;
+  }
 }
 
 /* A screen on the canvas drawn as a full page: each area that scrolls, and everything between it and
