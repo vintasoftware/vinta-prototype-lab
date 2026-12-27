@@ -65,4 +65,51 @@ describe('AnnotationOverlay', () => {
     expect(screen.getByText('Every other card action is ghost.')).toBeInTheDocument()
     expect(screen.getByText('— Ana')).toBeInTheDocument()
   })
+
+  it('floats the open note outside the frame, so the frame never clips it', () => {
+    const { container } = render(
+      <AnnotationOverlay notes={notes} rects={new Map([['book-follow-up', rect]])} selectedId='n1' onSelect={vi.fn()} />
+    )
+
+    const card = screen.getByRole('dialog', { name: 'Note 1: One filled button per screen' })
+    expect(container.contains(card)).toBe(false)
+  })
+
+  it('gives the open note its own opaque colours, whatever the page sets on its tokens', () => {
+    document.documentElement.style.setProperty('--popover', 'transparent')
+    try {
+      render(
+        <AnnotationOverlay
+          notes={notes}
+          rects={new Map([['book-follow-up', rect]])}
+          selectedId='n1'
+          onSelect={vi.fn()}
+        />
+      )
+
+      const card = screen.getByRole('dialog', { name: /Note 1/ })
+      expect(card.style.getPropertyValue('--popover')).toBe('#ffffff')
+      expect(card.style.backgroundColor).not.toBe('')
+      expect(card.style.backgroundColor).not.toBe('transparent')
+    } finally {
+      document.documentElement.style.removeProperty('--popover')
+    }
+  })
+
+  it('closes the open note from its close button', async () => {
+    const onSelect = vi.fn()
+    render(
+      <AnnotationOverlay
+        notes={notes}
+        rects={new Map([['book-follow-up', rect]])}
+        selectedId='n1'
+        onSelect={onSelect}
+      />
+    )
+
+    // happy-dom lays nothing out, so the pin reads as out of view and the card as hidden.
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(screen.getByRole('button', { name: 'Close note' }))
+
+    expect(onSelect).toHaveBeenCalledWith(undefined)
+  })
 })

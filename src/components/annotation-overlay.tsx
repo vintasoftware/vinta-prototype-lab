@@ -1,6 +1,9 @@
 import { X } from 'lucide-react'
+import { Popover as PopoverPrimitive } from 'radix-ui'
+import { useLabTheme } from '../hooks/use-lab-theme'
 import { type AnchorRect, overlayBox, overlayRing } from '../lib/anchor-rect'
 import { ANNOTATION_KIND } from '../lib/annotation-kind'
+import { commentSurfaceStyle } from '../lib/comment-surface'
 import { OVERLAY_ATTRIBUTE } from '../lib/component-tree'
 import { Markdown } from '../lib/markdown'
 import { SHARE_PINS_ATTRIBUTE } from '../lib/share-page'
@@ -32,7 +35,9 @@ const PIN_SIZE = 24
  * numbered pin at its corner. It never touches the screen's own layout, so a prototype renders the
  * same with the overlay off.
  *
- * Its parent supplies the positioning context — the frame it measures against.
+ * Its parent supplies the positioning context — the frame it measures against. The open note's card
+ * is not drawn there: it floats in the viewer's own layer, above the canvas, so a frame's edge never
+ * clips it and the project's styles never reach it.
  */
 export function AnnotationOverlay({ notes, rects, selectedId, onSelect, steadyPins }: AnnotationOverlayProps) {
   return (
@@ -50,30 +55,41 @@ export function AnnotationOverlay({ notes, rects, selectedId, onSelect, steadyPi
         const selected = note.id === selectedId
 
         return (
-          <div key={note.id}>
+          <PopoverPrimitive.Root
+            key={note.id}
+            open={selected}
+            onOpenChange={open => {
+              if (!open) {
+                onSelect(undefined)
+              }
+            }}
+          >
             <div
               className={cn('prototype-anchor-ring', kind.ring, selected ? 'opacity-100' : 'opacity-70')}
               style={{ top: rect.top, height: rect.height, ...overlayRing(rect) }}
             />
-            <button
-              type='button'
-              onClick={() => onSelect(selected ? undefined : note.id)}
-              aria-label={`Note ${note.number}: ${note.title}`}
-              className={cn(
-                'pointer-events-auto absolute flex size-6 items-center justify-center rounded-full font-semibold text-xs shadow-sm',
-                kind.pin,
-                selected && 'ring-2 ring-foreground ring-offset-1'
-              )}
-              style={{
-                top: rect.top - 10,
-                left: overlayBox(rect.left - 10, PIN_SIZE).left,
-                ...(steadyPins ? { scale: 'var(--canvas-label-scale, 1)' } : {}),
-              }}
-            >
-              {note.number}
-            </button>
-            {selected && <AnnotationCard note={note} rect={rect} onClose={() => onSelect(undefined)} />}
-          </div>
+            <PopoverPrimitive.Anchor asChild>
+              <button
+                type='button'
+                onClick={() => onSelect(selected ? undefined : note.id)}
+                aria-label={`Note ${note.number}: ${note.title}`}
+                aria-expanded={selected}
+                className={cn(
+                  'pointer-events-auto absolute flex size-6 items-center justify-center rounded-full font-semibold text-xs shadow-sm',
+                  kind.pin,
+                  selected && 'ring-2 ring-foreground ring-offset-1'
+                )}
+                style={{
+                  top: rect.top - 10,
+                  left: overlayBox(rect.left - 10, PIN_SIZE).left,
+                  ...(steadyPins ? { scale: 'var(--canvas-label-scale, 1)' } : {}),
+                }}
+              >
+                {note.number}
+              </button>
+            </PopoverPrimitive.Anchor>
+            {selected && <AnnotationCard note={note} onClose={() => onSelect(undefined)} />}
+          </PopoverPrimitive.Root>
         )
       })}
     </div>
@@ -82,31 +98,50 @@ export function AnnotationOverlay({ notes, rects, selectedId, onSelect, steadyPi
 
 interface AnnotationCardProps {
   note: NumberedAnnotation
-  rect: AnchorRect
   onClose: () => void
 }
 
-function AnnotationCard({ note, rect, onClose }: AnnotationCardProps) {
+/**
+ * The open note, floating beside its pin in the viewer's portal layer. It follows the pin as the
+ * canvas pans and zooms, flips above it when there is no room below, stays inside the window, and
+ * hides while its pin is out of view. Its colours are fixed and opaque: see `commentSurfaceStyle`.
+ */
+function AnnotationCard({ note, onClose }: AnnotationCardProps) {
   const kind = ANNOTATION_KIND[note.kind]
+  const { portal, theme } = useLabTheme()
 
   return (
-    <div
-      data-slot='annotation-card'
-      className='pointer-events-auto absolute z-30 rounded-md border border-border bg-popover p-3 shadow-lg'
-      style={{ top: rect.top + rect.height + 10, ...overlayBox(rect.left, CARD_WIDTH) }}
-    >
-      <div className='flex items-start justify-between gap-2'>
-        <div className='flex items-center gap-2'>
-          <span className={cn('size-2 rounded-full', kind.dot)} />
-          <Badge variant='outline'>{kind.label}</Badge>
+    <PopoverPrimitive.Portal container={portal}>
+      <PopoverPrimitive.Content
+        data-slot='annotation-card'
+        side='bottom'
+        align='start'
+        sideOffset={10}
+        collisionPadding={8}
+        hideWhenDetached
+        // The canvas moves the pin with a transform, which no scroll or resize reports.
+        updatePositionStrategy='always'
+        // Panning, zooming or working in the screen leaves the note open; its pin, its close button
+        // and Escape close it.
+        onInteractOutside={event => event.preventDefault()}
+        onOpenAutoFocus={event => event.preventDefault()}
+        aria-label={`Note ${note.number}: ${note.title}`}
+        className='prototype-lab-popover z-50 max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-16px)] overflow-y-auto rounded-md border p-3 shadow-lg outline-hidden'
+        style={{ width: CARD_WIDTH, ...commentSurfaceStyle(theme) }}
+      >
+        <div className='flex items-start justify-between gap-2'>
+          <div className='flex items-center gap-2'>
+            <span className={cn('size-2 rounded-full', kind.dot)} />
+            <Badge variant='outline'>{kind.label}</Badge>
+          </div>
+          <button type='button' onClick={onClose} aria-label='Close note' className='text-muted-foreground'>
+            <X className='size-4' />
+          </button>
         </div>
-        <button type='button' onClick={onClose} aria-label='Close note' className='text-muted-foreground'>
-          <X className='size-4' />
-        </button>
-      </div>
-      <p className='mt-2 font-semibold text-sm'>{note.title}</p>
-      {note.body !== undefined && <Markdown source={note.body} className='text-muted-foreground' />}
-      {note.author !== undefined && <p className='mt-2 text-muted-foreground text-xs'>— {note.author}</p>}
-    </div>
+        <p className='mt-2 font-semibold text-sm'>{note.title}</p>
+        {note.body !== undefined && <Markdown source={note.body} className='text-muted-foreground' />}
+        {note.author !== undefined && <p className='mt-2 text-muted-foreground text-xs'>— {note.author}</p>}
+      </PopoverPrimitive.Content>
+    </PopoverPrimitive.Portal>
   )
 }
