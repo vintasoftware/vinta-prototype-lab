@@ -52,6 +52,8 @@ export interface ViewerHeaderProps {
   onVersionChange?: (version: string | undefined) => void
   /** The Share button, at the end of the row, before the doc panel's. */
   share?: ReactNode
+  /** Leaves out the logo and the name, so the viewer reads as part of the app that embeds it. */
+  embedded?: boolean
 }
 
 /** A button's text, dropped on a window too narrow for it; the icon and tooltip stay. */
@@ -78,16 +80,19 @@ export function ViewerHeader({
   onVersionChange = () => {},
   playerHref,
   share,
+  embedded = false,
 }: ViewerHeaderProps) {
   return (
     // One row always: a narrower window drops the labels first, then the title and the size fields,
     // and a window narrower still scrolls the row sideways rather than hiding a button. The widths
     // where each drops are set so the row fits a 13-inch laptop with any prototype open.
     <header className='flex shrink-0 items-center gap-2 overflow-x-auto whitespace-nowrap border-border border-b bg-card px-4 py-2 *:shrink-0 max-[1200px]:gap-1! max-[1200px]:px-2!'>
-      <span className='max-[1200px]:hidden! flex items-center gap-2'>
-        <VintaWordmark className='h-[19px] w-auto shrink-0 text-primary' />
-        <span className='max-[1560px]:hidden! font-semibold text-sm'>Prototype Lab</span>
-      </span>
+      {!embedded && (
+        <span className='max-[1200px]:hidden! flex items-center gap-2'>
+          <VintaWordmark className='h-[19px] w-auto shrink-0 text-primary' />
+          <span className='max-[1560px]:hidden! font-semibold text-sm'>Prototype Lab</span>
+        </span>
+      )}
 
       <PanelButton
         open={toggles.screens}

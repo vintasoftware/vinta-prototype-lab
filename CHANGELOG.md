@@ -18,6 +18,9 @@ All notable changes to this package are recorded here. Versions follow
 
 ### Added
 
+- **Embed mode**: `?embed` in the address hides the viewer's logo and name, so an app that shows the
+  viewer in an iframe can make it look like part of itself. It goes with `?theme=` and the others.
+  The tour player hides its logo under it too, and the **Tours** link passes `?embed` and `?theme=` on.
 - **Comment from the picked element**: the label under it has a comment icon beside the link one. It
   opens the comment form in the right-hand panel with the cursor in Title.
 - **Unsaved comments are listed in the Comments tab**, whichever screen or prototype they were
