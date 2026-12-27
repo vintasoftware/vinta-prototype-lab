@@ -10,6 +10,13 @@ All notable changes to this package are recorded here. Versions follow
 - A screen with a chart no longer renders on every frame. The component tree now keeps its last
   read when the rows and their elements stay the same, so a chart's redraw does not render the
   screen again. Before, the tab used a full CPU core, and its memory grew by about 20 MB a second.
+- **An open comment floats above the canvas**: a note's card is drawn in the viewer's own layer
+  instead of inside the frame, so a frame's edge no longer cuts off a note pinned near its bottom.
+  The card follows its pin as the canvas pans and zooms, keeps one size at any zoom, flips above the
+  pin when there is no room below, and hides while the pin is out of view. Escape closes it.
+- **A comment is always readable over a screen**: the card sets its own opaque colours inline,
+  light or dark with the viewer, so a project that redefines or clears `--popover`, `--border` or
+  other tokens no longer changes its background or text.
 
 ## [0.6.3] - 2026-12-08
 
