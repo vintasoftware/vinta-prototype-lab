@@ -57,7 +57,7 @@ export function ShareButton({ subject, component, commentCount, status, onUpload
       <PopoverTrigger asChild>
         <Button variant='ghost' size='sm' aria-label='Share' title='Share a static copy of this view'>
           <Share2 />
-          <span className='max-[1920px]:hidden!'>Share</span>
+          <span className='max-[1400px]:hidden!'>Share</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align='end' className='w-80 space-y-3 text-sm'>

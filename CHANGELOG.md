@@ -5,6 +5,15 @@ All notable changes to this package are recorded here. Versions follow
 
 ## [Unreleased]
 
+### Changed
+
+- **A shorter header**: Canvas, Comments, Hotspots and Full-screen (the old Present button) are in a
+  **View** menu, which is tinted while any of them is on. The size controls are Mobile, Tablet and
+  Desktop, with the device list, width and height, rotate and zoom under **Custom size**, tinted while
+  one of them is set. Every key works as before.
+- **Hotspots explain themselves**: an info button beside Hotspots says what they are, and why a
+  screen without any looks the same with them on.
+
 ### Added
 
 - **Unsaved comments are listed in the Comments tab**, whichever screen or prototype they were
