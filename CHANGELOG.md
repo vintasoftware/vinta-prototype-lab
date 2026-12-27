@@ -27,6 +27,9 @@ All notable changes to this package are recorded here. Versions follow
 
 ### Fixed
 
+- **A project's design system no longer hides the canvas arrows**: rules such as `path { stroke: none }`
+  or `svg { overflow: hidden }` do not reach them, and a `--primary` or `--border` that is not a
+  whole CSS colour (`222 47% 11%`) falls back to the viewer's own instead of leaving no line.
 - **An unsaved comment is kept when you look elsewhere**: changing the panel's tab, closing the
   panel, picking another component or opening another screen no longer loses what was typed. Each
   component and each comment being edited keeps its own draft until it is saved or cancelled. Drafts
