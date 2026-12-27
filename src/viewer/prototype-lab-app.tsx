@@ -209,6 +209,9 @@ export function PrototypeLabApp({
   const [hoveredPath, setHoveredPath] = useState<string | undefined>(undefined)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [composing, setComposing] = useState<'new' | Annotation | undefined>(undefined)
+  // Set as the comment form is opened to be typed in, until the form has put the cursor in its Title.
+  const [focusTitle, setFocusTitle] = useState(false)
+  const onTitleFocused = useCallback(() => setFocusTitle(false), [])
   const drafts = useCommentDrafts()
   // An unsaved comment being gone back to, and the view it is on: showing that view clears the form.
   const reopening = useRef<{ revision: string; composing: 'new' | Annotation } | undefined>(undefined)
@@ -560,6 +563,7 @@ export function PrototypeLabApp({
     setHoveredPath(undefined)
     setComposing(reopening.current?.revision === revision ? reopening.current.composing : undefined)
     reopening.current = undefined
+    setFocusTitle(false)
     setSaveError(undefined)
     setNamingError(undefined)
   }, [revision])
@@ -664,6 +668,7 @@ export function PrototypeLabApp({
       <InspectOverlay
         {...inspectRects}
         {...(selectedPath === undefined ? {} : { label: pickedNode?.label ?? selectedPath })}
+        {...(pickedTarget === undefined || !canEditAnnotations() ? {} : { onComment: labActions.composeComment })}
       />
       {(measurements.length > 0 || spacing !== undefined) && (
         <MeasureOverlay measurements={measurements} {...(spacing === undefined ? {} : { spacing })} />
@@ -753,7 +758,13 @@ export function PrototypeLabApp({
     restart: session.restart,
     pickVersion: session.pickVersion,
     pickComponent: session.pickComponent,
-    toggle,
+    toggle: name => {
+      toggle(name)
+      // Showing the comments opens the list of them too. Hiding them leaves the panel as it is.
+      if (name === 'notes' && !toggles.notes) {
+        actions.openTab('notes')
+      }
+    },
     setToggle,
     openFlow: () => {
       if (toggles.canvas && toggles.arrows) {
@@ -776,6 +787,7 @@ export function PrototypeLabApp({
         throw new Error('prototype-lab: pick a component before composing a comment on it.')
       }
       setComposing('new')
+      setFocusTitle(true)
       setPanelTab('notes')
       setToggle('doc', true)
     },
@@ -1161,6 +1173,8 @@ export function PrototypeLabApp({
               canEdit={canEditAnnotations()}
               {...(composing === undefined ? {} : { composing })}
               onCompose={setComposing}
+              focusTitle={focusTitle}
+              onTitleFocused={onTitleFocused}
               onCancelComment={() => {
                 drafts.remove(openDraftKey)
                 setComposing(undefined)

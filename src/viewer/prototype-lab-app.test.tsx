@@ -529,8 +529,8 @@ describe('PrototypeLabApp', () => {
     vi.stubGlobal('IntersectionObserver', undefined)
     render(<PrototypeLabApp prototypes={prototypes} />)
 
-    await userEvent.keyboard('c')
-    await userEvent.keyboard('v')
+    // Showing the comments opens the panel, so it is closed again for the pin to open.
+    await userEvent.keyboard('c]v')
     await screen.findByRole('article', { name: 'Home' })
     await userEvent.click(await screen.findByRole('button', { name: 'Note 1: One filled button per screen' }))
 
@@ -681,6 +681,56 @@ describe('PrototypeLabApp', () => {
 
     expect(await screen.findByText(/which this screen does not have/)).toBeInTheDocument()
     expect(screen.getByText('confirm-booking')).toBeInTheDocument()
+  })
+
+  it('opens the Comments tab as the comments are turned on, and leaves the panel open after', async () => {
+    render(<PrototypeLabApp prototypes={prototypes} />)
+
+    await openView()
+    await userEvent.click(screen.getByRole('button', { name: 'Comments' }))
+    expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Doc' }))
+    await userEvent.keyboard('c')
+    expect(screen.getByRole('tab', { name: 'Doc' })).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('c')
+    expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  describe("the picked element's comment button", () => {
+    beforeEach(() => {
+      // happy-dom lays nothing out, and the label is drawn under the element's box.
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 10, y: 10, width: 50, height: 20 })
+      )
+    })
+
+    it('opens the comment form with the cursor in Title, again if it is already open', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Badge #task-count' }))
+      const comment = await screen.findByRole('button', { name: 'Comment on Badge' })
+
+      await userEvent.click(comment)
+      expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByLabelText('Title')).toHaveFocus()
+
+      await userEvent.type(screen.getByLabelText('Detail'), 'c')
+      await userEvent.click(comment)
+      expect(screen.getByLabelText('Title')).toHaveFocus()
+      expect(screen.getByLabelText('Detail')).toHaveValue('c')
+    })
+
+    it('leaves the focus alone when the tab is only come back to', async () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Badge #task-count' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Comment on Badge' }))
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Doc' }))
+      await userEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+
+      expect(screen.getByLabelText('Title')).not.toHaveFocus()
+    })
   })
 
   it('copies a link to the picked component', async () => {

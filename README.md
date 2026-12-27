@@ -318,7 +318,7 @@ as **All**. A prototype with no `version-` lines works as before.
 ## Comments pinned to the UI
 
 **Write them in the viewer.** Pick a component — click its row, or turn on Inspect and click it on
-the screen — then **Comment on …** in the Comments panel. Editing, resolving and deleting are on
+the screen — then the comment icon on its label, or **Comment on …** in the Comments panel. Editing, resolving and deleting are on
 each comment. Everything is written straight to `annotations.json`, in the same shape a person
 hand-writes, so comments are reviewed in the pull request with the rest of the change.
 
@@ -711,7 +711,7 @@ read. Images and fonts served by the dev server are embedded in the page.
   picked component with it. Paste it into a ticket. In-prototype **Back** is the flow's own back, so
   the URL is replaced rather than pushed.
 - **View menu.** Canvas, Comments, Hotspots and Full-screen, each with its key. The info button
-  beside Hotspots says what they are.
+  beside Hotspots says what they are. Turning Comments on opens the Comments tab too.
 - **Device toolbar.** Under **Custom size**, beside Mobile / Tablet / Desktop: device presets, width and
   height, rotate, and zoom. The browser remembers the choice, and the button is tinted while one is set.
 - **Resizing the frame.** Drag its edges, or use the arrow keys on a focused handle. A double click

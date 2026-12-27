@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ANNOTATION_KIND, ANNOTATION_KINDS } from '../lib/annotation-kind'
 import type { Annotation, AnnotationKind } from '../types'
 import { Button, NativeSelect, NativeSelectOption } from '../ui'
@@ -45,6 +45,9 @@ export interface CommentComposerProps {
    * into the screen file, so the comment points at something the screen keeps.
    */
   suggestedName?: string
+  /** Puts the cursor in the Title field, once; `onTitleFocused` says it is done. */
+  focusTitle?: boolean
+  onTitleFocused?: () => void
 }
 
 /** The form for writing or changing one comment. */
@@ -59,6 +62,8 @@ export function CommentComposer({
   error,
   saving,
   suggestedName,
+  focusTitle = false,
+  onTitleFocused,
 }: CommentComposerProps) {
   const [untouched] = useState<CommentDraft>({
     kind: editing?.kind ?? 'spec',
@@ -68,6 +73,19 @@ export function CommentComposer({
     ...(suggestedName === undefined ? {} : { name: suggestedName }),
   })
   const [draft, setDraft] = useState(unsaved ?? untouched)
+
+  const titleField = useRef<HTMLInputElement>(null)
+  // Asked for, rather than on every mount: coming back to the tab must not take the focus.
+  useEffect(() => {
+    if (!focusTitle) {
+      return
+    }
+    // The panel may still be sliding open, and the browser scrolling to the field would shift it
+    // sideways. Only the tab scrolls, up to the form at its top.
+    titleField.current?.focus({ preventScroll: true })
+    titleField.current?.closest('[role="tabpanel"]')?.scrollTo({ top: 0 })
+    onTitleFocused?.()
+  }, [focusTitle, onTitleFocused])
 
   const change = (changed: Partial<CommentDraft>) => {
     const next = { ...draft, ...changed }
@@ -117,6 +135,7 @@ export function CommentComposer({
       </NativeSelect>
 
       <input
+        ref={titleField}
         aria-label='Title'
         placeholder='What must the engineer get right?'
         value={draft.title}
