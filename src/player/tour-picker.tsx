@@ -9,6 +9,8 @@ export interface TourPickerProps {
   tours: readonly Tour[]
   prototypes: readonly Prototype[]
   text: Required<PlayerText>
+  /** Leaves out the wordmark, so the page reads as part of the app that embeds it. */
+  embedded?: boolean
   onPlay: (tourId: string) => void
 }
 
@@ -32,12 +34,12 @@ function rolesOf(tour: Tour, prototypes: readonly Prototype[]): string[] {
  * The player's front page, in Vinta's look: the wordmark, one large headline, and one card per tour.
  * Its colours live in `player.css` under `.vinta-home`, so the prototype screens keep their own theme.
  */
-export function TourPicker({ tours, prototypes, text, onPlay }: TourPickerProps) {
+export function TourPicker({ tours, prototypes, text, embedded = false, onPlay }: TourPickerProps) {
   return (
     <div className='vinta-home min-h-screen'>
       <header className='mx-auto flex max-w-6xl items-center justify-between px-6 py-6 sm:px-10'>
-        <VintaWordmark className='vinta-accent h-7' />
-        {text.client !== '' && <span className='vinta-muted hidden text-sm sm:inline'>{text.client}</span>}
+        {!embedded && <VintaWordmark className='vinta-accent h-7' />}
+        {text.client !== '' && <span className='vinta-muted ml-auto hidden text-sm sm:inline'>{text.client}</span>}
       </header>
 
       <main className='mx-auto flex max-w-6xl flex-col gap-14 px-6 pt-10 pb-20 sm:px-10 sm:pt-16'>

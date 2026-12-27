@@ -722,6 +722,10 @@ read. Images and fonts served by the dev server are embedded in the page.
 - **Light, dark or system.** `?theme=dark` in the URL draws the viewer dark, `?theme=system` follows
   the operating system as it changes, and `?theme=light`, or no parameter, is the light viewer. See
   [The viewer's theme](#the-viewers-theme).
+- **Embedding.** `?embed` in the URL leaves the Vinta logo and the "Prototype Lab" name out of the
+  header, so an app can show the viewer in an iframe as part of itself. Everything else works as
+  before, and it goes with the other parameters: `?embed&theme=dark`. The tour player takes it too,
+  and the header's **Tours** link passes `?embed` and `?theme=` on.
 - **Keys.** `c` toggles comments, `h` toggles hotspots, `i` toggles inspect mode, `v` toggles the
   canvas, `a` its arrows, `f` opens it with the arrows on, `m` turns measuring on, `[` and `]` close
   the panels either side, `p` starts presenting, `Esc` clears the open note and the picked

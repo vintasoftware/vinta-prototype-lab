@@ -34,6 +34,8 @@ export interface TourPlayerProps {
   prototypes: readonly Prototype[]
   initialStep: number
   autoPlay: boolean
+  /** Leaves out the wordmark, so the player reads as part of the app that embeds it. */
+  embedded?: boolean
   onExit: () => void
 }
 
@@ -123,7 +125,7 @@ const PLAYER_NAVIGATION: ScreenNavigation = { ...NO_NAVIGATION }
  * clicks it, and a caption says what the screen is for. Steps advance on their own reading time, or
  * by hand with Back and Next.
  */
-export function TourPlayer({ tour, prototypes, initialStep, autoPlay, onExit }: TourPlayerProps) {
+export function TourPlayer({ tour, prototypes, initialStep, autoPlay, embedded = false, onExit }: TourPlayerProps) {
   const [stepIndex, setStepIndex] = useState(() => Math.min(Math.max(0, initialStep), tour.steps.length - 1))
   const [playing, setPlaying] = useState(autoPlay)
   const [speed, setSpeed] = useState<Speed>(1)
@@ -396,8 +398,12 @@ export function TourPlayer({ tour, prototypes, initialStep, autoPlay, onExit }: 
   return (
     <div className='flex h-screen flex-col bg-muted'>
       <header className='flex items-center gap-3 border-border border-b bg-background px-4 py-2'>
-        <VintaWordmark className='h-4 text-foreground' />
-        <span aria-hidden className='h-5 w-px bg-border' />
+        {!embedded && (
+          <>
+            <VintaWordmark className='h-4 text-foreground' />
+            <span aria-hidden className='h-5 w-px bg-border' />
+          </>
+        )}
         <Button variant='ghost' size='sm' onClick={onExit} aria-label='Tours home'>
           <House aria-hidden />
           Tours home

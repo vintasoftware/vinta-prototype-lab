@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { embeddedIn } from '../lib/embed-param'
 import type { Prototype } from '../types'
 import type { PlayerText } from './player-text'
 import { TourCheckPage } from './tour-check-page'
@@ -42,6 +43,7 @@ function isCheckHash(hash: string): boolean {
  */
 export function PlayerApp({ prototypes, tours, issues = [], text }: PlayerAppProps) {
   const [playing, setPlaying] = useState<Playing | undefined>(() => fromHash(window.location.hash, tours))
+  const [embedded] = useState(() => embeddedIn(window.location.search))
   const [checking, setChecking] = useState(() => isCheckHash(window.location.hash))
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export function PlayerApp({ prototypes, tours, issues = [], text }: PlayerAppPro
 
   const tour = tours.find(candidate => candidate.id === playing?.tourId)
   if (playing === undefined || tour === undefined) {
-    return <TourPicker tours={tours} prototypes={prototypes} text={text} onPlay={play} />
+    return <TourPicker tours={tours} prototypes={prototypes} text={text} embedded={embedded} onPlay={play} />
   }
 
   return (
@@ -83,6 +85,7 @@ export function PlayerApp({ prototypes, tours, issues = [], text }: PlayerAppPro
       prototypes={prototypes}
       initialStep={playing.step}
       autoPlay={playing.autoPlay}
+      embedded={embedded}
       onExit={exit}
     />
   )

@@ -401,6 +401,29 @@ describe('PrototypeLabApp', () => {
       expect(window.location.hash).toBe('#/p/booking/review')
     })
 
+    it('hides the logo and name with ?embed in the address, and keeps the rest of the header', () => {
+      window.history.replaceState(null, '', '/?embed')
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      expect(screen.getByRole('banner')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
+      expect(screen.queryByText('Prototype Lab')).not.toBeInTheDocument()
+      expect(screen.queryByRole('img', { name: 'Vinta' })).not.toBeInTheDocument()
+    })
+
+    it('passes ?embed and ?theme= on to the tour player', () => {
+      window.history.replaceState(null, '', '/?embed&theme=dark')
+      render(<PrototypeLabApp prototypes={prototypes} player='tours.html' />)
+
+      expect(screen.getByRole('link', { name: 'Tours' })).toHaveAttribute('href', 'tours.html?embed&theme=dark')
+    })
+
+    it('shows the name without ?embed', () => {
+      render(<PrototypeLabApp prototypes={prototypes} />)
+
+      expect(screen.getByText('Prototype Lab')).toBeInTheDocument()
+    })
+
     it("leaves the viewer's other keys alone while presenting", async () => {
       render(<PrototypeLabApp prototypes={prototypes} />)
 

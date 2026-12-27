@@ -44,10 +44,12 @@ import {
   writeDeviceSettings,
 } from '../lib/device-frame'
 import { distinctScreens, resolveScreen } from '../lib/discovery'
+import { embeddedIn } from '../lib/embed-param'
 import { exportPng, pngFileName } from '../lib/export-png'
 import { type FlowNodeKey, flowNodeKey, type ScreenLinks } from '../lib/flow-graph'
 import { boxModel, measureBetween } from '../lib/measure'
 import { readPanelMemory, writePanelMemory } from '../lib/panel-memory'
+import { playerHrefFrom } from '../lib/player-href'
 import { type PresentMode, presentModeIn, writePresenting } from '../lib/present-param'
 import { SOURCE_ATTRIBUTE, suggestAnchorId } from '../lib/source-ref'
 import { nextPaint } from '../lib/static-snapshot'
@@ -195,6 +197,7 @@ export function PrototypeLabApp({
     setPresentingState(mode)
     writePresenting(mode)
   }, [])
+  const [embedded] = useState(() => embeddedIn(window.location.search))
   const stopPresenting = useCallback(() => setPresenting(undefined), [setPresenting])
   const visibleBox = useVisibleBox()
   const [stageRef, stageSize] = useElementSize<HTMLElement>()
@@ -1018,8 +1021,9 @@ export function PrototypeLabApp({
           {...(versions === undefined ? {} : { versions })}
           {...(state.version === undefined ? {} : { version: state.version })}
           onVersionChange={actions.pickVersion}
-          {...(player === undefined ? {} : { playerHref: player })}
+          {...(player === undefined ? {} : { playerHref: playerHrefFrom(player, window.location.search) })}
           share={shareButton}
+          embedded={embedded}
         />
 
         <div className='flex min-h-0 flex-1'>
