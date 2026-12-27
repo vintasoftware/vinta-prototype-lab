@@ -337,11 +337,14 @@ has no server behind it and shows comments without offering to change them. The 
 takes writes from the viewer it serves: a request must carry JSON and come from one of the server's
 own addresses.
 
-Two things worth knowing:
+Three things worth knowing:
 
 - **Naming an element edits its screen file**, which reloads the page. The URL carries the screen
   and the picked component, so you land back where you were. Saving a comment doesn't reload:
   the viewer already shows it. Editing `annotations.json` by hand does, and shows the edit.
+- **An unsaved comment is kept** while you look elsewhere, and through a reload. The Comments tab
+  lists them all, and the browser asks before you leave while there are any. They are kept in the
+  browser tab's session storage, so closing the tab drops them.
 - **Deleting a comment leaves the `anchor()` in place.** The element keeps its name; only the
   comment goes. Remove the `anchor()` by hand if you want the name gone too.
 

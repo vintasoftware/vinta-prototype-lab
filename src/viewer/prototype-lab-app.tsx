@@ -57,6 +57,7 @@ import type { Annotation, Prototype, ScreenViewport } from '../types'
 import { cn } from '../ui'
 import { type CanvasShareHandle, CanvasView } from './canvas/canvas-view'
 import { type CommentDraft, chosenName } from './comment-composer'
+import { type DraftPlace, draftKey, type UnsavedComment, useCommentDrafts } from './comment-drafts'
 import { DevPanel } from './dev-panel'
 import { EmptyLab } from './empty-lab'
 import {
@@ -78,7 +79,7 @@ import {
   uploadShare,
 } from './share'
 import { ShareButton } from './share-button'
-import { type PanelTab, SidePanel } from './side-panel'
+import { type PanelTab, type PendingComment, SidePanel } from './side-panel'
 import { SlidePanel } from './slide-panel'
 import { VersionPlaceholder, ViewerToast } from './version-notices'
 import { ViewerHeader } from './viewer-header'
@@ -208,6 +209,9 @@ export function PrototypeLabApp({
   const [hoveredPath, setHoveredPath] = useState<string | undefined>(undefined)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [composing, setComposing] = useState<'new' | Annotation | undefined>(undefined)
+  const drafts = useCommentDrafts()
+  // An unsaved comment being gone back to, and the view it is on: showing that view clears the form.
+  const reopening = useRef<{ revision: string; composing: 'new' | Annotation } | undefined>(undefined)
   const [author, setAuthor] = useState(rememberedAuthor)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
@@ -337,6 +341,15 @@ export function PrototypeLabApp({
     }
   }, [tree, selectedPath])
   const pickedTarget = picked?.target
+  // The comment being written, or the one the Comments tab offers to write on the picked component.
+  const draftPlace: DraftPlace = {
+    slug: state.slug,
+    ...state.current,
+    ...(composing === undefined || composing === 'new'
+      ? { target: pickedTarget ?? '' }
+      : { target: composing.target, noteId: composing.id }),
+  }
+  const openDraftKey = draftKey(draftPlace)
 
   // A link can name a component this screen does not have: the screen changed, or the link is old.
   const missingComponent =
@@ -417,16 +430,22 @@ export function PrototypeLabApp({
   })
 
   /** Writes one change to a prototype's annotations.json and holds the file the server answers with. */
-  const writeEdit = useCallback(async (slug: string, edit: AnnotationEdit) => {
-    const notes = await saveAnnotationEdit(slug, edit)
-    // The server answers with the file as it now stands, so the panel shows what was written.
-    setPrototypes(current =>
-      current.map(candidate => (candidate.slug === slug ? { ...candidate, annotations: notes } : candidate))
-    )
-  }, [])
+  const writeEdit = useCallback(
+    async (slug: string, edit: AnnotationEdit) => {
+      const notes = await saveAnnotationEdit(slug, edit)
+      if (edit.op === 'delete') {
+        drafts.remove(draftKey({ slug, screenId: '', target: '', noteId: edit.id }))
+      }
+      // The server answers with the file as it now stands, so the panel shows what was written.
+      setPrototypes(current =>
+        current.map(candidate => (candidate.slug === slug ? { ...candidate, annotations: notes } : candidate))
+      )
+    },
+    [drafts]
+  )
 
   const applyEdit = useCallback(
-    async (edit: AnnotationEdit) => {
+    async (edit: AnnotationEdit, savedDraftKey?: string) => {
       if (prototype === undefined) {
         return
       }
@@ -434,6 +453,9 @@ export function PrototypeLabApp({
       setSaveError(undefined)
       try {
         await writeEdit(prototype.slug, edit)
+        if (savedDraftKey !== undefined) {
+          drafts.remove(savedDraftKey)
+        }
         setComposing(undefined)
       } catch (thrown) {
         setSaveError(thrown instanceof Error ? thrown.message : String(thrown))
@@ -441,7 +463,7 @@ export function PrototypeLabApp({
         setSaving(false)
       }
     },
-    [prototype, writeEdit]
+    [prototype, writeEdit, drafts]
   )
 
   const saveComment = useCallback(
@@ -493,10 +515,10 @@ export function PrototypeLabApp({
             return
           }
         }
-        await applyEdit({ op: 'save', note: { ...note, target: newName ?? target } })
+        await applyEdit({ op: 'save', note: { ...note, target: newName ?? target } }, openDraftKey)
       })()
     },
-    [applyEdit, composing, picked, pickedTarget, prototype, fullPrototype, state.current.screenId]
+    [applyEdit, composing, openDraftKey, picked, pickedTarget, prototype, fullPrototype, state.current.screenId]
   )
 
   /**
@@ -536,7 +558,8 @@ export function PrototypeLabApp({
     lastSlug.current = state.slug
     setSelectedNoteId(current => (samePrototype && notes.some(note => note.id === current) ? current : undefined))
     setHoveredPath(undefined)
-    setComposing(undefined)
+    setComposing(reopening.current?.revision === revision ? reopening.current.composing : undefined)
+    reopening.current = undefined
     setSaveError(undefined)
     setNamingError(undefined)
   }, [revision])
@@ -864,6 +887,54 @@ export function PrototypeLabApp({
       />
     )
 
+  const unsavedDraft = drafts.get(openDraftKey)?.draft
+
+  /** Goes back to where an unsaved comment was written and opens it, or undefined if that is gone. */
+  const continueDraft = (comment: UnsavedComment): (() => void) | undefined => {
+    const { slug, screenId, variant, target, noteId } = comment
+    const itsPrototype = prototypes.find(candidate => candidate.slug === slug)
+    const itsScreen = itsPrototype?.screens.some(candidate => candidate.id === screenId)
+      ? resolveScreen(itsPrototype, { screenId, variant })
+      : undefined
+    const note = itsPrototype?.annotations.find(candidate => candidate.id === noteId)
+    if (itsPrototype === undefined || itsScreen === undefined || (noteId !== undefined && note === undefined)) {
+      return undefined
+    }
+    return () => {
+      const next = note ?? 'new'
+      if (slug !== state.slug) {
+        actions.openPrototype(slug)
+      } else if (outOfVersion(itsPrototype.doc.versions ?? [], state.version, itsScreen) !== undefined) {
+        session.pickVersion(undefined)
+      }
+      setToggle('canvas', false)
+      session.showScreen(screenId, itsScreen.variant)
+      session.pickComponent(target)
+      setComposing(next)
+      const itsRevision = `${slug}/${screenId}/${itsScreen.variant}/stage`
+      reopening.current = itsRevision === revision ? undefined : { revision: itsRevision, composing: next }
+    }
+  }
+  const pending = drafts
+    .all()
+    // The one open in the form is not listed under it as well.
+    .filter(comment => composing === undefined || draftKey(comment) !== openDraftKey)
+    .map((comment): PendingComment => {
+      const itsPrototype = prototypes.find(candidate => candidate.slug === comment.slug)
+      const itsScreen = itsPrototype?.screens.find(candidate => candidate.id === comment.screenId)
+      const screenName = itsScreen?.title ?? comment.screenId
+      const onContinue = continueDraft(comment)
+      return {
+        key: draftKey(comment),
+        title: comment.draft.title,
+        body: comment.draft.body,
+        editing: comment.noteId !== undefined,
+        place: comment.slug === state.slug ? screenName : `${itsPrototype?.doc.title ?? comment.slug} · ${screenName}`,
+        target: comment.target,
+        ...(onContinue === undefined ? {} : { onContinue }),
+        onDiscard: () => drafts.remove(draftKey(comment)),
+      }
+    })
   const pickedStory =
     pickedNode?.kind === 'component' ? findStorybookLink(storybook.links, pickedNode.label) : undefined
   const devPanel = (
@@ -1090,6 +1161,15 @@ export function PrototypeLabApp({
               canEdit={canEditAnnotations()}
               {...(composing === undefined ? {} : { composing })}
               onCompose={setComposing}
+              onCancelComment={() => {
+                drafts.remove(openDraftKey)
+                setComposing(undefined)
+              }}
+              {...(unsavedDraft === undefined ? {} : { unsavedDraft })}
+              onDraftChange={draft =>
+                draft === undefined ? drafts.remove(openDraftKey) : drafts.set({ ...draftPlace, draft })
+              }
+              pending={pending}
               onSave={saveComment}
               onDelete={note => void applyEdit({ op: 'delete', id: note.id })}
               onToggleResolved={note =>

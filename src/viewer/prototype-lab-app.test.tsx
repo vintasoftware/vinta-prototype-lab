@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -823,6 +823,202 @@ describe('PrototypeLabApp', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Delete the comment/ }))
     await waitFor(() => expect(sent).toHaveLength(3))
     expect(sent[2]).toEqual({ op: 'delete', id: 'n1' })
+  })
+
+  describe('a comment typed and not saved', () => {
+    const pick = (name: string) =>
+      userEvent.click(within(screen.getByRole('list', { name: 'Components' })).getByRole('button', { name }))
+    const openComments = () => userEvent.click(screen.getByRole('tab', { name: /Comments/ }))
+
+    const startComment = async () => {
+      await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} />)
+      await pick('Badge #task-count')
+      await openComments()
+      await userEvent.click(screen.getByRole('button', { name: 'Comment on task-count' }))
+      await userEvent.type(screen.getByLabelText('Title'), 'Hide at zero')
+      await userEvent.type(screen.getByLabelText('Detail'), 'It reads as an error.')
+    }
+    const expectDraft = () => {
+      expect(screen.getByLabelText('Title')).toHaveValue('Hide at zero')
+      expect(screen.getByLabelText('Detail')).toHaveValue('It reads as an error.')
+    }
+
+    it('is still there after a look at another tab', async () => {
+      await startComment()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Doc' }))
+      expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+      await openComments()
+
+      expectDraft()
+    })
+
+    it('is still there after the panel is closed and opened again', async () => {
+      await startComment()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Hide the doc panel' }))
+      await waitFor(() => expect(screen.queryByLabelText('Title')).not.toBeInTheDocument())
+      await userEvent.click(screen.getByRole('button', { name: 'Show the doc panel' }))
+
+      expectDraft()
+    })
+
+    it('stays with its component while another is picked', async () => {
+      await startComment()
+
+      await pick('CardTitle')
+      expect(screen.getByLabelText('Title')).toHaveValue('')
+      await pick('Badge #task-count')
+
+      expectDraft()
+    })
+
+    it('is offered again after a visit to another screen', async () => {
+      await startComment()
+      const screens = screen.getByRole('navigation', { name: 'Screens' })
+
+      await userEvent.click(within(screens).getByRole('button', { name: /Review/ }))
+      expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+      await userEvent.click(within(screens).getByRole('button', { name: /Home/ }))
+      await pick('Badge #task-count')
+      await userEvent.click(screen.getByRole('button', { name: 'Continue the comment on task-count' }))
+
+      expectDraft()
+    })
+
+    it('is thrown away by Cancel', async () => {
+      await startComment()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Comment on task-count' }))
+
+      expect(screen.getByLabelText('Title')).toHaveValue('')
+    })
+
+    it('is gone once saved, so the next comment starts empty', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          url.includes('__annotations')
+            ? Promise.resolve({ ok: true, json: () => Promise.resolve({ notes: [] }) })
+            : Promise.reject(new Error('Storybook is not running'))
+        )
+      )
+      await startComment()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Save comment' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Comment on task-count' }))
+
+      expect(screen.getByLabelText('Title')).toHaveValue('')
+    })
+
+    it('keeps changes to an existing comment too', async () => {
+      await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} />)
+      await openComments()
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+      await userEvent.type(screen.getByLabelText('Title'), ', always')
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Doc' }))
+      await openComments()
+
+      expect(screen.getByLabelText('Title')).toHaveValue('One filled button per screen, always')
+    })
+
+    const unsaved = () => screen.getByRole('region', { name: 'Unsaved comments' })
+
+    it('is listed on every screen, and goes back to its own when continued', async () => {
+      await startComment()
+      expect(screen.queryByRole('region', { name: 'Unsaved comments' })).not.toBeInTheDocument()
+
+      const screens = screen.getByRole('navigation', { name: 'Screens' })
+      await userEvent.click(within(screens).getByRole('button', { name: /Review/ }))
+
+      expect(screen.getByRole('tab', { name: /1 unsaved/ })).toBeInTheDocument()
+      expect(within(unsaved()).getByText('Hide at zero')).toBeInTheDocument()
+      expect(within(unsaved()).getByText('New comment on Home')).toBeInTheDocument()
+
+      await userEvent.click(within(unsaved()).getByRole('button', { name: /^Continue/ }))
+
+      expect(screen.getByRole('heading', { name: 'Good morning' })).toBeInTheDocument()
+      expectDraft()
+      expect(screen.queryByRole('region', { name: 'Unsaved comments' })).not.toBeInTheDocument()
+    })
+
+    it('goes back to an edited comment on another screen', async () => {
+      await renderWithDocPanel(<PrototypeLabApp prototypes={prototypes} />)
+      await openComments()
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+      await userEvent.type(screen.getByLabelText('Title'), ', always')
+      const screens = screen.getByRole('navigation', { name: 'Screens' })
+      await userEvent.click(within(screens).getByRole('button', { name: /Review/ }))
+
+      await userEvent.click(within(unsaved()).getByRole('button', { name: /^Continue/ }))
+
+      expect(screen.getByText('Editing the comment on', { exact: false })).toBeInTheDocument()
+      expect(screen.getByLabelText('Title')).toHaveValue('One filled button per screen, always')
+    })
+
+    it('can be discarded from the list', async () => {
+      await startComment()
+      await pick('CardTitle')
+
+      await userEvent.click(within(unsaved()).getByRole('button', { name: /^Discard/ }))
+      expect(screen.queryByRole('region', { name: 'Unsaved comments' })).not.toBeInTheDocument()
+      await pick('Badge #task-count')
+
+      expect(screen.getByLabelText('Title')).toHaveValue('')
+    })
+
+    it('is still listed after the page reloads', async () => {
+      await startComment()
+      cleanup()
+
+      render(<PrototypeLabApp prototypes={prototypes} />)
+      await userEvent.click(within(unsaved()).getByRole('button', { name: /^Continue/ }))
+
+      expectDraft()
+    })
+
+    it('keeps its text on show when the screen it was written on is gone', async () => {
+      await startComment()
+      cleanup()
+
+      render(<PrototypeLabApp prototypes={prototypes.map(each => ({ ...each, screens: each.screens.slice(1) }))} />)
+
+      expect(within(unsaved()).getByText('It reads as an error.')).toBeInTheDocument()
+      expect(within(unsaved()).queryByRole('button', { name: /^Continue/ })).not.toBeInTheDocument()
+    })
+
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented ? 'asks' : 'leaves'
+    }
+
+    it('has the browser ask before the page is left, until nothing is unsaved', async () => {
+      await startComment()
+      expect(leaving()).toBe('asks')
+
+      await userEvent.clear(screen.getByLabelText('Title'))
+      expect(leaving()).toBe('asks')
+      await userEvent.clear(screen.getByLabelText('Detail'))
+      expect(leaving()).toBe('leaves')
+
+      await userEvent.type(screen.getByLabelText('Title'), 'Again')
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(leaving()).toBe('leaves')
+    })
+
+    it('lets the dev server reload the page without asking, and asks again if it did not', async () => {
+      await startComment()
+      vi.useFakeTimers()
+
+      window.dispatchEvent(new Event('prototype-lab:dev-reload'))
+      expect(leaving()).toBe('leaves')
+
+      vi.advanceTimersByTime(1000)
+      expect(leaving()).toBe('asks')
+    })
   })
 
   it('offers no way to write a comment with no component picked', async () => {

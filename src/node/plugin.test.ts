@@ -50,6 +50,13 @@ describe('entryCode', () => {
     expect(code).toContain('mountViewer({ docs, annotations, screens, canvases }, {})')
   })
 
+  it('tells the viewer when the dev server is about to reload the page', () => {
+    const code = entryCode({ root: '/project', prototypesDir: '/project/prototypes', css: [] })
+
+    expect(code).toContain("import.meta.hot?.on('vite:beforeFullReload'")
+    expect(code).toContain("new Event('prototype-lab:dev-reload')")
+  })
+
   it("loads the viewer's stylesheet first and the default one when the project names none", () => {
     const code = entryCode({ root: '/project', prototypesDir: '/project/prototypes', css: [] })
     const imports = code.split('\n').filter(line => line.startsWith('import '))

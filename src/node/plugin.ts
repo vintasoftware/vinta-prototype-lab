@@ -9,6 +9,7 @@ import { ownBuildReload } from '../dev/own-build-reload'
 import { packageWatch } from '../dev/package-watch'
 import { type ShareOptions, type ShareSetup, type ShareStatus, shareStatus, shareUploader } from '../dev/share-uploader'
 import { stampJsxSource } from '../dev/stamp-jsx-source'
+import { DEV_RELOAD_EVENT } from '../lib/constants'
 import type { StorybookOptions } from '../lib/storybook-links'
 import type { PlayerText } from '../player/player-text'
 
@@ -182,6 +183,9 @@ export function entryCode({
     `const annotations = import.meta.glob('${base}/**/annotations.json', { import: 'default', eager: true })`,
     `const canvases = import.meta.glob('${base}/**/canvas.json', { import: 'default', eager: true })`,
     `const screens = import.meta.glob('${base}/**/screens/*.tsx', { eager: true })`,
+    '',
+    // Lets the viewer tell this reload, which keeps unsaved comments, from a person leaving the page.
+    `import.meta.hot?.on('vite:beforeFullReload', () => window.dispatchEvent(new Event('${DEV_RELOAD_EVENT}')))`,
     '',
     `mountViewer({ docs, annotations, screens, canvases }, ${tabsFile === undefined ? json : `{ ...${json}, tabs }`})`,
     '',
