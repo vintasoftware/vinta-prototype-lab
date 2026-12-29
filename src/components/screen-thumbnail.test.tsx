@@ -32,7 +32,7 @@ describe('ScreenThumbnail', () => {
 
     expect(outer).toHaveAttribute('inert')
     expect(outer).toHaveAttribute('aria-hidden', 'true')
-    expect(outer).toHaveClass('[&_*]:animate-none!')
+    expect(outer).toHaveAttribute('data-lab-still')
     expect(outer).toHaveStyle({ width: '195px', height: '422px' })
   })
 

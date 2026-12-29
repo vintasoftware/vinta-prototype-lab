@@ -1,10 +1,24 @@
 /* The viewer's own chrome. The package build compiles this into `dist/viewer.css`, so a project
    using the viewer does not need to scan the package's files with its own Tailwind.
 
+   It shares the page with the project's stylesheet, which loads after it, so three things keep that
+   one from restyling the chrome:
+
+   - The colours come through `chrome-tokens.css`, which drops a project token that is not a colour.
+     Tailwind's own scales (`text-sm`, `rounded-md`, …) are inlined, so a project's do not reach them.
+   - The utilities are outside any layer and scoped to the chrome, so they win over the project's
+     utilities of the same name and over its rules for bare tags.
+   - The reset below undoes what a project's rules for bare tags set and no utility here does.
+
+   None of it reaches a screen or a project's own panel tab: the scope stops at their edge.
+
    `source(none)` keeps the scan to the chrome: prototype screens are styled by the project's
    stylesheet, not by this one. */
-@import 'tailwindcss' source(none);
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme) theme(inline);
+@import 'tailwindcss/preflight.css' layer(base);
 @import './theme.css';
+@import './chrome-tokens.css';
 @import './player/player.css';
 
 /* The chrome's own dark mode. `theme.css` keys `dark:` off a `dark` class, which is the project's
@@ -13,6 +27,80 @@
 @custom-variant dark (&:is([data-lab-theme="dark"] *):not(:is([data-lab-screen], [data-lab-screen] *)));
 
 @source "./**/*.{ts,tsx}";
+
+/* `theme.css`'s own defaults for the whole page, on the project's tokens as they are: they reach the
+   screens, and what a screen draws straight into the page's body, so the chrome's colours stay out. */
+@layer base {
+  * {
+    border-color: var(--border);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}
+
+/* The viewer's roots, down to a screen or a project's tab, whose own element is still the chrome's.
+   What the viewer draws over a screen is in the screen's element, and is the chrome's too. */
+@scope ([data-lab-theme]) to ([data-lab-screen] > :not([data-prototype-overlay]), [data-lab-tab] > *) {
+  :scope {
+    color: var(--lab-foreground);
+
+    *,
+    ::before,
+    ::after {
+      border-color: var(--lab-border);
+      outline-color: color-mix(in oklab, var(--lab-ring) 50%, transparent);
+    }
+
+    :is(h1, h2, h3, h4, h5, h6, p, a, button, input, textarea, select, label, summary) {
+      margin: 0;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      color: inherit;
+    }
+
+    a {
+      border: 0 solid var(--lab-border);
+      text-decoration: inherit;
+    }
+
+    button {
+      padding: 0;
+      border: 0 solid var(--lab-border);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    :is(ul, ol) {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lucide {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      overflow: hidden;
+    }
+
+    .lucide > :not([fill]) {
+      fill: inherit;
+    }
+
+    .lucide > * {
+      stroke: inherit;
+      stroke-width: inherit;
+    }
+
+    @tailwind utilities;
+  }
+}
 
 @layer components {
   /* Ring drawn around an element a designer commented on. It sits in the overlay, above the
@@ -29,6 +117,31 @@
 
   .prototype-hotspot[data-visible='true'] {
     @apply bg-cyan-400/25 ring-2 ring-cyan-500;
+  }
+
+  .prototype-hotspot[data-cover] {
+    @apply inset-0;
+  }
+
+  /* The rest of what the package draws inside a screen, where the utilities above do not reach. In
+     this layer a project's own class on the element wins. */
+  .prototype-anchor {
+    @apply contents;
+  }
+
+  .prototype-link {
+    @apply cursor-pointer text-left;
+  }
+
+  .prototype-screen-failed {
+    @apply flex h-full items-center justify-center bg-muted p-8 text-center text-3xl text-muted-foreground;
+  }
+
+  /* An inert screen is a picture: its animations would only keep the browser compositing every
+     frame, which is what makes a canvas of many screens stutter. */
+  [data-lab-still] * {
+    animation: none !important;
+    transition-property: none !important;
   }
 }
 

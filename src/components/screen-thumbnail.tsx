@@ -59,14 +59,9 @@ export function ScreenThumbnail({
     <div
       inert={!live}
       aria-hidden={live ? undefined : 'true'}
+      data-lab-still={live ? undefined : ''}
       {...surface}
-      className={cn(
-        'overflow-hidden bg-background',
-        // An inert screen is a picture: its animations would only keep the browser compositing every
-        // frame, which is what makes a canvas of many screens stutter.
-        !live && 'pointer-events-none select-none [&_*]:animate-none! [&_*]:transition-none!',
-        className
-      )}
+      className={cn('overflow-hidden bg-background', !live && 'pointer-events-none select-none', className)}
     >
       <div
         ref={mountRef}
@@ -77,8 +72,8 @@ export function ScreenThumbnail({
           // The transform stays on, even at 1, so `position: fixed` inside a screen stays in its frame.
           transform: `scale(${scale})`,
           transformOrigin: '0 0',
+          overflow: 'hidden',
         }}
-        className='overflow-hidden'
       >
         <RenderBoundary fallback={<ScreenDidNotRender />}>
           <PrototypeRuntime
@@ -94,9 +89,5 @@ export function ScreenThumbnail({
 
 /** Shown in place of a screen that threw, so the rest of the map still draws. */
 function ScreenDidNotRender() {
-  return (
-    <div className='flex h-full items-center justify-center bg-muted p-8 text-center text-3xl text-muted-foreground'>
-      This screen did not render
-    </div>
-  )
+  return <div className='prototype-screen-failed'>This screen did not render</div>
 }

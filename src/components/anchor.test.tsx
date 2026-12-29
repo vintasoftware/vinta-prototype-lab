@@ -21,6 +21,6 @@ describe('Anchor', () => {
     const wrapper = screen.getByText('2 tasks')
 
     expect(wrapper).toHaveAttribute('data-proto-id', 'task-count')
-    expect(wrapper).toHaveClass('contents')
+    expect(wrapper).toHaveClass('prototype-anchor')
   })
 })

@@ -34,7 +34,7 @@ export function anchor(id: string): Record<typeof ANCHOR_ATTRIBUTE, string> {
  */
 export function Anchor({ id, children, className }: AnchorProps) {
   return (
-    <span {...anchor(id)} className={cn('contents', className)}>
+    <span {...anchor(id)} className={cn('prototype-anchor', className)}>
       {children}
     </span>
   )

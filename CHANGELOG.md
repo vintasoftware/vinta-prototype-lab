@@ -3,6 +3,23 @@
 All notable changes to this package are recorded here. Versions follow
 [semver](https://semver.org/); each one is released from a `v`-prefixed tag such as `v0.1.0`.
 
+## [Unreleased]
+
+### Fixed
+
+- **A project's design system no longer restyles the viewer**: its header, panels, menus and canvas
+  keep their look beside the project's stylesheet. A token such as `--popover` kept as bare HSL
+  numbers left menus and a phone's sheets with no background; the viewer now falls back to its own
+  colour. A project's utilities of the same name (`bg-card`, `rounded-md`) and its rules for bare tags
+  (`h2`, `a`) no longer reach the viewer either. Whole colours in the shadcn/ui tokens still do. The
+  prototype screens and custom panel tabs are styled as before.
+- The header and the panel of a shared page have a background in those projects too.
+
+### Changed
+
+- The viewer's utility classes no longer apply inside a screen or a custom panel tab. One that used a
+  class only the viewer's stylesheet had needs it from the project's.
+
 ## [0.7.0] - 2026-12-27
 
 ### Changed

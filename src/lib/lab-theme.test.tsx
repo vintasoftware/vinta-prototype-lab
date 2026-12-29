@@ -75,11 +75,12 @@ describe('the viewer theme', () => {
       expect(container).not.toHaveClass('dark')
     })
 
-    it('marks the root light for the light theme, with nothing for the screens to undo', () => {
+    it('marks the root light for the light theme, and gives the screens back only the text colour', () => {
+      document.body.style.color = 'rgb(20, 63, 115)'
       start('light')
 
       expect(container).toHaveAttribute(LAB_THEME_ATTRIBUTE, 'light')
-      expect(labTheme().screenStyle).toBeUndefined()
+      expect(labTheme().screenStyle).toEqual({ color: 'rgb(20, 63, 115)' })
     })
 
     it('gives the popovers a host of their own, beside the root, in the same theme', () => {
@@ -101,11 +102,20 @@ describe('the viewer theme', () => {
       act(() => system.set(true))
       expect(container).toHaveAttribute(LAB_THEME_ATTRIBUTE, 'dark')
       expect(host).toHaveAttribute(LAB_THEME_ATTRIBUTE, 'dark')
-      expect(labTheme().screenStyle).toBeDefined()
+      expect(labTheme().screenStyle).toHaveProperty('--primary')
 
       act(() => system.set(false))
       expect(container).toHaveAttribute(LAB_THEME_ATTRIBUTE, 'light')
-      expect(labTheme().screenStyle).toBeUndefined()
+      expect(labTheme().screenStyle).not.toHaveProperty('--primary')
+    })
+
+    it('follows the page text colour when a screen changes the page, as a dark mode switch does', async () => {
+      document.body.style.color = 'rgb(0, 0, 0)'
+      start('light')
+
+      document.body.style.color = 'rgb(255, 255, 255)'
+
+      await vi.waitFor(() => expect(labTheme().screenStyle).toEqual({ color: 'rgb(255, 255, 255)' }))
     })
 
     it('does not listen to the operating system for a theme named outright', () => {
@@ -131,7 +141,7 @@ describe('the viewer theme', () => {
 
   describe('readScreenStyle', () => {
     it("copies every dark token from outside the viewer's root, overrides included", () => {
-      const style = readScreenStyle(container) as Record<string, string>
+      const style = readScreenStyle(container, 'dark') as Record<string, string>
 
       expect(Object.keys(style)).toEqual(expect.arrayContaining([...DARK_TOKEN_NAMES]))
       for (const [name, value] of Object.entries(PROJECT)) {
@@ -140,7 +150,13 @@ describe('the viewer theme', () => {
     })
 
     it('clears a token the page does not define, so the chrome value does not show through', () => {
-      expect((readScreenStyle(container) as Record<string, string>)['--sidebar-ring']).toBe('initial')
+      expect((readScreenStyle(container, 'dark') as Record<string, string>)['--sidebar-ring']).toBe('initial')
+    })
+
+    it("copies the chrome's own copy of a token too, for what the package draws in a screen", () => {
+      document.body.style.setProperty('--lab-primary', 'rgb(10, 125, 51)')
+
+      expect(readScreenStyle(container, 'dark')).toHaveProperty('--lab-primary', 'rgb(10, 125, 51)')
     })
 
     it('reads the values the project has, not the ones the dark root gives itself', () => {

@@ -126,10 +126,10 @@ describe('readStyle', () => {
 })
 
 describe('reading the page', () => {
-  it('collects the custom properties set on :root, inside layers too, and resolves them on a probe', () => {
+  it("collects the custom properties set on :root, not the viewer's own, inside layers too, and resolves them on a probe", () => {
     const style = document.createElement('style')
     style.textContent =
-      ':root { --color-muted: rgb(1, 2, 3); color: red; } .card { --not-a-token: 1px; } :root { --spacing: 4px; }'
+      ':root { --color-muted: rgb(1, 2, 3); color: red; } .card { --not-a-token: 1px; } :root { --spacing: 4px; --lab-card: red; }'
     document.head.append(style)
     const within = document.createElement('div')
     document.body.append(within)
