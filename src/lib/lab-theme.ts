@@ -18,8 +18,9 @@ export const LAB_PORTAL_ATTRIBUTE = 'data-lab-portal'
 export interface LabTheme {
   theme: ResolvedTheme
   /**
-   * What a screen's root sets while the chrome is dark, so the screen keeps the project's own
-   * tokens: every token the dark theme redefines, at the value the page has outside the viewer.
+   * What a screen's root sets back, at the value the page has outside the viewer, so the screen keeps
+   * what the project's stylesheet gives it: the text colour, and while the chrome is dark every token
+   * the dark theme redefines.
    */
   screenStyle: CSSProperties | undefined
   /** Where the chrome's popovers go, so they take the theme too. */
@@ -51,14 +52,22 @@ function publish(next: LabTheme): void {
  * The project's values, read from just outside the viewer's root, where no theme of the viewer's
  * reaches: its tokens with the project stylesheet's overrides, its text colour and its colour scheme.
  */
-export function readScreenStyle(container: HTMLElement): CSSProperties {
+export function readScreenStyle(container: HTMLElement, theme: ResolvedTheme): CSSProperties {
   const outside = container.parentElement ?? container.ownerDocument.documentElement
   const computed = getComputedStyle(outside)
+  if (theme === 'light') {
+    return { color: computed.color }
+  }
   const style: Record<string, string> = {}
   for (const name of DARK_TOKEN_NAMES) {
     const value = computed.getPropertyValue(name).trim()
     // A token the page does not define is cleared, so the chrome's value does not show through.
     style[name] = value === '' ? 'initial' : value
+    // The chrome's own copy, for what the package draws in a screen. See `chrome-tokens.css`.
+    const own = computed.getPropertyValue(`--lab-${name.slice(2)}`).trim()
+    if (own !== '') {
+      style[`--lab-${name.slice(2)}`] = own
+    }
   }
   // The two inherited properties the dark chrome sets on its root.
   style.color = computed.color
@@ -97,21 +106,21 @@ export function startLabTheme(container: HTMLElement, theme: ViewerTheme): () =>
     const next = resolved()
     container.setAttribute(LAB_THEME_ATTRIBUTE, next)
     portal.setAttribute(LAB_THEME_ATTRIBUTE, next)
-    publish({ theme: next, screenStyle: next === 'dark' ? readScreenStyle(container) : undefined, portal })
+    publish({ theme: next, screenStyle: readScreenStyle(container, next), portal })
   }
 
-  // The project's stylesheet changing under the dev server changes the values the screens copy.
+  // The project's stylesheet changing under the dev server changes the values the screens copy, and so
+  // does a class or attribute a screen puts on the page, such as `dark` on the root element.
   const refresh = () => {
-    if (current.theme !== 'dark') {
-      return
-    }
-    const screenStyle = readScreenStyle(container)
+    const screenStyle = readScreenStyle(container, current.theme)
     if (!sameStyle(screenStyle, current.screenStyle)) {
       publish({ ...current, screenStyle })
     }
   }
   const styles = view != null && 'MutationObserver' in view ? new view.MutationObserver(() => refresh()) : undefined
   styles?.observe(doc.head, { childList: true, subtree: true, characterData: true })
+  styles?.observe(doc.documentElement, { attributes: true })
+  styles?.observe(doc.body, { attributes: true })
   // A stylesheet added by `<link>` has no rules until it loads.
   doc.head.addEventListener('load', refresh, true)
 

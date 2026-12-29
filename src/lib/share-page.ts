@@ -96,13 +96,16 @@ export function openGraphTags(parts: Pick<SharePageParts, 'title' | 'description
   return tags.map(([key, name, value]) => `<meta ${key}="${name}" content="${escapeHtml(value)}" />`).join('\n    ')
 }
 
-/** The page's own layout. Plain CSS, so it does not depend on which utility classes the capture's CSS has. */
+/**
+ * The page's own layout. Plain CSS, so it does not depend on which utility classes the capture's CSS has.
+ * What the viewer drew is under `data-lab-theme`, which the viewer's styles are scoped to.
+ */
 const PAGE_CSS = `
 html, body { height: 100%; margin: 0; }
-body { display: flex; flex-direction: column; background: var(--muted, #f4f4f5); color: var(--foreground, #18181b); }
-.pl-share-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 16px; border-bottom: 1px solid var(--border, #e4e4e7); background: var(--card, #fff); font: 14px/1.4 system-ui, sans-serif; }
+body { display: flex; flex-direction: column; background: var(--lab-muted, #f4f4f5); color: var(--lab-foreground, #18181b); }
+.pl-share-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 16px; border-bottom: 1px solid var(--lab-border, #e4e4e7); background: var(--lab-card, #fff); font: 14px/1.4 system-ui, sans-serif; }
 .pl-share-header h1 { margin: 0; font-size: 15px; font-weight: 600; }
-.pl-share-header .pl-share-meta { color: var(--muted-foreground, #71717a); font-size: 12px; }
+.pl-share-header .pl-share-meta { color: var(--lab-muted-foreground, #71717a); font-size: 12px; }
 .pl-share-header .pl-share-component { font-family: ui-monospace, monospace; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #4f46e5; color: #fff; }
 .pl-share-main { flex: 1; display: flex; min-height: 0; }
 .pl-share-stage { flex: 1; min-width: 0; overflow: auto; padding: 32px 24px; }
@@ -111,18 +114,18 @@ body { display: flex; flex-direction: column; background: var(--muted, #f4f4f5);
 .pl-share-stage[data-kind="canvas"].pl-share-panning { cursor: grabbing; }
 .pl-share-canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
 .pl-share-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; z-index: 50; }
-.pl-share-zoom button { min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid var(--border, #e4e4e7); border-radius: 6px; background: var(--card, #fff); color: inherit; font: 13px system-ui, sans-serif; cursor: pointer; }
-.pl-share-aside { width: 384px; flex-shrink: 0; overflow: auto; border-left: 1px solid var(--border, #e4e4e7); background: var(--card, #fff); padding: 16px; box-sizing: border-box; }
-.pl-share-aside details + details { margin-top: 20px; border-top: 1px solid var(--border, #e4e4e7); padding-top: 16px; }
-.pl-share-aside summary { cursor: pointer; font: 600 12px/1.4 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground, #71717a); margin-bottom: 12px; }
+.pl-share-zoom button { min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid var(--lab-border, #e4e4e7); border-radius: 6px; background: var(--lab-card, #fff); color: inherit; font: 13px system-ui, sans-serif; cursor: pointer; }
+.pl-share-aside { width: 384px; flex-shrink: 0; overflow: auto; border-left: 1px solid var(--lab-border, #e4e4e7); background: var(--lab-card, #fff); padding: 16px; box-sizing: border-box; }
+.pl-share-aside details + details { margin-top: 20px; border-top: 1px solid var(--lab-border, #e4e4e7); padding-top: 16px; }
+.pl-share-aside summary { cursor: pointer; font: 600 12px/1.4 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--lab-muted-foreground, #71717a); margin-bottom: 12px; }
 .pl-share-source { font-size: 12px; font-weight: 500; color: #4f46e5; text-decoration: none; }
 .pl-share-source:hover { text-decoration: underline; }
 .pl-share-toggle { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .pl-share-toggles { display: flex; gap: 6px; margin-left: auto; }
-.pl-share-toggles label { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border, #e4e4e7); border-radius: 6px; background: var(--card, #fff); color: var(--muted-foreground, #71717a); font: 500 12px system-ui, sans-serif; cursor: pointer; user-select: none; }
+.pl-share-toggles label { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--lab-border, #e4e4e7); border-radius: 6px; background: var(--lab-card, #fff); color: var(--lab-muted-foreground, #71717a); font: 500 12px system-ui, sans-serif; cursor: pointer; user-select: none; }
 .pl-share-toggles label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
 #pl-show-comments:checked ~ .pl-share-header label[for="pl-show-comments"],
-#pl-show-sidebar:checked ~ .pl-share-header label[for="pl-show-sidebar"] { color: var(--foreground, #18181b); background: var(--muted, #f4f4f5); }
+#pl-show-sidebar:checked ~ .pl-share-header label[for="pl-show-sidebar"] { color: var(--lab-foreground, #18181b); background: var(--lab-muted, #f4f4f5); }
 #pl-show-comments:checked ~ .pl-share-header label[for="pl-show-comments"]::before,
 #pl-show-sidebar:checked ~ .pl-share-header label[for="pl-show-sidebar"]::before { background: #4f46e5; border-color: #4f46e5; }
 #pl-show-comments:focus-visible ~ .pl-share-header label[for="pl-show-comments"],
@@ -134,7 +137,7 @@ body { display: flex; flex-direction: column; background: var(--muted, #f4f4f5);
   .pl-share-main { flex-direction: column; overflow: auto; }
   .pl-share-stage { flex: none; padding: 16px; }
   .pl-share-stage[data-kind="canvas"] { height: 70vh; }
-  .pl-share-aside { width: auto; border-left: 0; border-top: 1px solid var(--border, #e4e4e7); overflow: visible; }
+  .pl-share-aside { width: auto; border-left: 0; border-top: 1px solid var(--lab-border, #e4e4e7); overflow: visible; }
 }
 `
 
@@ -218,11 +221,11 @@ export function sharePageHtml(parts: SharePageParts, links: SharePageLinks = {})
   const stage =
     parts.kind === 'canvas'
       ? `<section class="pl-share-stage" data-kind="canvas" aria-label="Canvas">
-        <div class="pl-share-canvas" data-width="${width}" data-height="${height}" style="width:${width}px;height:${height}px">${parts.stage}</div>
+        <div class="pl-share-canvas" data-lab-theme="light" data-width="${width}" data-height="${height}" style="width:${width}px;height:${height}px">${parts.stage}</div>
         <div class="pl-share-zoom"><button type="button" data-zoom="out" aria-label="Zoom out">−</button><button type="button" data-zoom="fit">Fit</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button></div>
       </section>`
       : `<section class="pl-share-stage" data-kind="screen" aria-label="Screen">
-        <div class="pl-share-frame" style="width:${width}px">${parts.stage}</div>
+        <div class="pl-share-frame" data-lab-theme="light" style="width:${width}px">${parts.stage}</div>
       </section>`
 
   const day = sharedOn(parts.sharedAt)
@@ -254,8 +257,8 @@ export function sharePageHtml(parts: SharePageParts, links: SharePageLinks = {})
     <div class="pl-share-main">
       ${stage}
       <aside class="pl-share-aside">
-        <details open><summary>Documentation</summary>${parts.doc}</details>
-        <details open class="pl-share-comments"><summary>Comments (${parts.commentCount})</summary>${parts.comments}</details>
+        <details open><summary>Documentation</summary><div data-lab-theme="light">${parts.doc}</div></details>
+        <details open class="pl-share-comments"><summary>Comments (${parts.commentCount})</summary><div data-lab-theme="light">${parts.comments}</div></details>
       </aside>
     </div>
     ${parts.kind === 'canvas' ? `<script>${CANVAS_SCRIPT}</script>` : ''}

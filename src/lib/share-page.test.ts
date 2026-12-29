@@ -28,6 +28,15 @@ describe('sharePageHtml', () => {
     expect(html).toContain('<meta name="robots" content="noindex, nofollow" />')
   })
 
+  it("marks what the viewer drew, which the viewer's styles are scoped to", () => {
+    for (const kind of ['screen', 'canvas'] as const) {
+      const page = new DOMParser().parseFromString(sharePageHtml({ ...parts, kind }), 'text/html')
+
+      expect(page.querySelector('.pl-share-stage > [data-lab-theme="light"]')).not.toBeNull()
+      expect(page.querySelectorAll('.pl-share-aside details > [data-lab-theme="light"]')).toHaveLength(2)
+    }
+  })
+
   it('carries no script for a screen, and pan and zoom for a canvas', () => {
     expect(sharePageHtml(parts)).not.toContain('<script')
     const canvas = sharePageHtml({ ...parts, kind: 'canvas', stageSize: { width: 4000, height: 2000 } })

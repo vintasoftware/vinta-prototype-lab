@@ -56,7 +56,7 @@ describe('Hotspot', () => {
 
     const hotspot = screen.getByRole('button', { name: 'Next week' })
 
-    expect(hotspot).toHaveClass('inset-0')
+    expect(hotspot).toHaveAttribute('data-cover')
     expect(hotspot.getAttribute('style')).toBeNull()
   })
 
@@ -67,7 +67,7 @@ describe('Hotspot', () => {
 
     const hotspot = screen.getByRole('button', { name: 'Chart peak' })
 
-    expect(hotspot).not.toHaveClass('inset-0')
+    expect(hotspot).not.toHaveAttribute('data-cover')
     expect(hotspot).toHaveStyle({ top: '10%', left: '40%', width: '20%', height: '30%' })
   })
 

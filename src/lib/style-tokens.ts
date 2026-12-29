@@ -272,7 +272,8 @@ export function collectTokenNames(doc: Document = document): string[] {
     for (const rule of Array.from(rules)) {
       if (rule instanceof CSSStyleRule && /(?:^|,)\s*(?::root|:host|html)\b/.test(rule.selectorText)) {
         for (const property of Array.from(rule.style)) {
-          if (property.startsWith('--')) {
+          // The viewer's own tokens are on the page too, and are not the project's.
+          if (property.startsWith('--') && !property.startsWith('--lab-')) {
             names.add(property)
           }
         }

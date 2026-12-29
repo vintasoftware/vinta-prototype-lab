@@ -112,7 +112,11 @@ project:
 
 - **With `css`**, the viewer loads those stylesheets after its own. A Tailwind v4 stylesheet finds
   the classes the screens use by scanning the project, the same as for the app. If it defines the
-  shadcn/ui tokens (`--primary`, `--card`, `--radius`, …), the chrome takes them on too.
+  shadcn/ui colour tokens (`--primary`, `--card`, `--border`, …), the chrome takes them on too. A
+  token has to be a whole CSS colour for that: one kept as bare HSL numbers, for `hsl(var(--card))`,
+  leaves the chrome on its own colour. The project's utilities and its rules for bare tags do not
+  restyle the chrome. It does inherit the font of the page's `body`, and an `!important` rule for
+  every element, such as a focus ring, still reaches it.
 - **Without it**, screens get Tailwind with the package's shadcn/ui theme. The same theme is
   importable on its own: `@import 'tailwindcss'; @import 'vinta-prototype-lab/theme.css';`.
 

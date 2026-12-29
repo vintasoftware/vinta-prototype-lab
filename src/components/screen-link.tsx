@@ -32,7 +32,7 @@ export function ScreenLink({ to, variant, children, className, anchorId }: Scree
     <button
       type='button'
       onClick={() => goToScreen(to, variant === undefined ? undefined : { variant })}
-      className={cn('cursor-pointer text-left', className)}
+      className={cn('prototype-link', className)}
       {...(anchorId === undefined ? {} : anchor(anchorId))}
     >
       {children}
@@ -78,7 +78,8 @@ export function Hotspot({ to, variant, label, area, anchorId }: HotspotProps) {
       aria-label={label}
       title={label}
       data-visible={showHotspots}
-      className={cn('prototype-hotspot', area === undefined && 'inset-0')}
+      data-cover={area === undefined ? '' : undefined}
+      className='prototype-hotspot'
       {...(style === undefined ? {} : { style })}
       onClick={() => goToScreen(to, variant === undefined ? undefined : { variant })}
       {...(anchorId === undefined ? {} : anchor(anchorId))}

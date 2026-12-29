@@ -230,7 +230,13 @@ export function SidePanel({
         )}
 
         {custom?.tabs.map(tab => (
-          <TabsContent key={tab.id} value={tab.id} className='min-h-0 flex-1 overflow-y-auto px-4 py-3'>
+          <TabsContent
+            key={tab.id}
+            value={tab.id}
+            // Its content is the project's, styled by the project's stylesheet.
+            data-lab-tab=''
+            className='min-h-0 flex-1 overflow-y-auto px-4 py-3'
+          >
             <CustomTabContent>
               <tab.component api={custom.api} />
             </CustomTabContent>
